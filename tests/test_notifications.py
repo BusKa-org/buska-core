@@ -113,3 +113,13 @@ def test_failure_log_omits_recipient_from_smtp_error(server, caplog):
         send_email("user@example.com", "Hi", "body")
     assert "SMTPRecipientsRefused" in caplog.text
     assert "user@example.com" not in caplog.text
+
+
+def test_inline_svg_from_path(server, tmp_path):
+    logo = tmp_path / "logo.svg"
+    logo.write_bytes(b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+
+    send_email("user@example.com", "Hi", "body", '<img src="cid:logo">', {"logo": logo})
+
+    images = [p for p in _sent_message(server).walk() if p.get_content_maintype() == "image"]
+    assert [p.get_content_type() for p in images] == ["image/svg+xml"]

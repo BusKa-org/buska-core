@@ -4,6 +4,7 @@ Logs never include the recipient, user or password (LGPD): only subject and outc
 """
 
 import logging
+import mimetypes
 import smtplib
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
@@ -55,8 +56,13 @@ def send_email(
         related = MIMEMultipart("related")
         related.attach(MIMEText(body_html, "html", "utf-8"))
         for cid, image in inline_images.items():
-            data = image if isinstance(image, bytes) else Path(image).read_bytes()
-            part = MIMEImage(data)
+            if isinstance(image, bytes | bytearray):
+                data, subtype = bytes(image), None
+            else:
+                data = Path(image).read_bytes()
+                guessed = mimetypes.guess_type(str(image))[0] or ""
+                subtype = guessed.removeprefix("image/") if guessed.startswith("image/") else None
+            part = MIMEImage(data, subtype)  # subtype None -> sniffed; svg can only come by path
             part.add_header("Content-ID", f"<{cid}>")
             part.add_header("Content-Disposition", "inline")
             related.attach(part)
