@@ -5,11 +5,28 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- `exceptions.py`: `RateLimitError` (429)
+- `error_handlers.py`: `register_error_handlers(internal_error_message=, payload_hook=)`;
+  `register_jwt_handlers(is_revoked=)` and `issued_before_password_change()`
+- `notifications.py`: `mail_configured()`; `send_email()` returns bool, takes
+  `inline_images`, uses `MAIL_TIMEOUT_SECONDS` (new `Settings` field, default 10)
+- `validation.py`: `validate_cpf()`, `validate_coordinates()`
+- `geo.py`: `path_length_meters()`
+- `models.py`: SQLAlchemy declarative mixins for user, tenant, bus, stop,
+  address, notification, password-reset token and login-attempt models
+  (DDL matches municipal-backend; reset tokens are stored as a SHA-256 hash)
+- `schemas.py`: `BaseSchema`, `EnderecoInputSchema`, `EnderecoResponseSchema`
 - `auth/`: password hashing, NIST new-password rules (HIBP k-anonymity), per-e-mail
   login lockout with exponential backoff (PostgreSQL), password reset tokens (SHA-256 hash
   stored, TTL, single use under `SELECT ... FOR UPDATE`), change password, generic `login()`;
   all tunables in `AuthSettings`
-- `exceptions.py`: `RateLimitError` (429)
+
+### Fixed
+- Errors with status >= 500 return a generic message instead of their own text
+- `send_email()` no longer logs the recipient address
+- `validate_uuid()` no longer rewrites bits of non-v4 UUIDs
+- `validate_password()` no longer strips the password
+- `__version__` is read from package metadata (was stuck at 0.1.0)
 
 ## [0.2.0] - 2026-10-07
 

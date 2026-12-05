@@ -3,6 +3,7 @@ from buska_core.exceptions import (
     ConflictError,
     ForbiddenError,
     NotFoundError,
+    RateLimitError,
     UnauthorizedError,
     ValidationError,
 )
@@ -57,3 +58,9 @@ def test_conflict_error_carries_field():
 def test_all_app_errors_are_app_error_subclasses():
     for cls in (NotFoundError, ValidationError, ForbiddenError, UnauthorizedError, ConflictError):
         assert issubclass(cls, AppError)
+
+
+def test_rate_limit_error_is_429():
+    err = RateLimitError()
+    assert err.status_code == 429
+    assert err.code == "TOO_MANY_REQUESTS"
