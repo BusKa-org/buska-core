@@ -74,20 +74,27 @@ def test_request_with_malformed_email_is_rejected(session, settings):
 
 def test_reset_works_exactly_once_and_revokes_everything(session, settings, user):
     first = _request(session, settings)[0][1].rsplit("/", 1)[1]
-    _request(session, settings)
+    second = _request(session, settings)[0][1].rsplit("/", 1)[1]
+    assert session.scalars(select(ResetToken)).one()  # a new request replaces the old token
+    with pytest.raises(ValidationError, match="inválido"):
+        _reset(session, settings, first)
     for _ in range(5):
         register_failure(session, LoginTentativa, user.email, settings)
+    user.falhas_troca_senha = 2
+    user.troca_senha_bloqueada_ate = datetime.now(UTC) + timedelta(minutes=5)
+    session.commit()
 
-    _reset(session, settings, first)
+    _reset(session, settings, second)
     session.refresh(user)
     assert verify_password(user.senha_hash, NEW_PASSWORD)
     assert not verify_password(user.senha_hash, PASSWORD)
     assert user.senha_alterada_em is not None
+    assert user.falhas_troca_senha == 0 and user.troca_senha_bloqueada_ate is None
     assert session.scalars(select(ResetToken)).all() == []
     assert session.get(LoginTentativa, user.email) is None
 
     with pytest.raises(ValidationError, match="inválido"):
-        _reset(session, settings, first, password="another-passphrase")
+        _reset(session, settings, second, password="another-passphrase")
 
 
 def test_unknown_token(session, settings, user):

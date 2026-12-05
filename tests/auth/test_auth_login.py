@@ -57,12 +57,13 @@ def test_unknown_user_and_wrong_password_look_the_same(session, settings, user):
     assert session.get(LoginTentativa, user.email).falhas == 1
 
 
-def test_lockout_refuses_even_the_right_password(session, settings, user, app_ctx):
+def test_lockout_refuses_even_the_right_password(session, settings, user, app_ctx, caplog):
     for _ in range(5):
         with pytest.raises(UnauthorizedError):
             _login(session, settings, user.email, "wrong-password")
     with pytest.raises(RateLimitError):
         _login(session, settings, user.email, PASSWORD)
+    assert caplog.records[-1].reason == "locked"
     # Attempts during the lock don't count.
     assert session.get(LoginTentativa, user.email).falhas == 5
 

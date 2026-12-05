@@ -83,6 +83,23 @@ def test_stale_streak_restarts_and_stale_rows_are_pruned(session, settings):
     assert session.get(LoginTentativa, "ghost@example.com") is None
 
 
+def test_cleanup_keeps_rows_that_are_still_locked(session, settings):
+    now = datetime.now(UTC)
+    old = now - settings.login_failure_window - timedelta(minutes=1)
+    session.add(
+        LoginTentativa(
+            chave="locked@example.com",
+            falhas=9,
+            atualizado_em=old,
+            bloqueado_ate=now + timedelta(hours=1),
+        )
+    )
+    session.commit()
+    register_failure(session, LoginTentativa, EMAIL, settings)
+    with pytest.raises(RateLimitError):
+        ensure_not_locked(session, LoginTentativa, "locked@example.com", settings)
+
+
 def test_clear_failures(session, settings):
     for _ in range(5):
         register_failure(session, LoginTentativa, EMAIL, settings)
