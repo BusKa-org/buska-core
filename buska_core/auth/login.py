@@ -13,7 +13,7 @@ from buska_core.auth import lockout
 from buska_core.auth.models import AuthUser, LoginAttempt
 from buska_core.auth.passwords import hash_password, verify_password
 from buska_core.auth.settings import AuthSettings
-from buska_core.exceptions import UnauthorizedError, ValidationError
+from buska_core.exceptions import RateLimitError, UnauthorizedError, ValidationError
 from buska_core.validation import validate_email
 
 logger = logging.getLogger(__name__)
@@ -73,7 +73,11 @@ def login(
         _audit(audit_logger, False, "invalid_email_format")
         raise UnauthorizedError(MSG_INVALID_CREDENTIALS)
 
-    lockout.ensure_not_locked(session, attempt_model, email, settings)
+    try:
+        lockout.ensure_not_locked(session, attempt_model, email, settings)
+    except RateLimitError:
+        _audit(audit_logger, False, "locked")
+        raise
 
     user = user_loader(email)
     if user is None:
@@ -83,6 +87,8 @@ def login(
         _audit(audit_logger, False, "user_not_found")
         raise UnauthorizedError(MSG_INVALID_CREDENTIALS)
 
+    if not user.senha_hash:
+        verify_password(_dummy_hash(), password)  # same timing as a real hash check
     if not verify_password(user.senha_hash, password):
         lockout.register_failure(session, attempt_model, email, settings)
         _audit(audit_logger, False, "invalid_password", user.id)
