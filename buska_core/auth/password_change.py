@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from buska_core.auth.lockout import MSG_LOCKED, wait_text
 from buska_core.auth.models import AuthUser, PasswordResetToken, as_utc, utcnow
 from buska_core.auth.passwords import hash_password, validate_new_password, verify_password
 from buska_core.auth.settings import AuthSettings
@@ -16,7 +17,6 @@ from buska_core.transaction import transactional
 
 logger = logging.getLogger(__name__)
 
-MSG_LOCKED = "Muitas tentativas. Tente de novo em {minutes} minutos."
 MSG_SAME_PASSWORD = "Nova senha deve ser diferente da senha atual"
 MSG_WRONG_CURRENT = "A senha atual está incorreta"
 MSG_MISMATCH = "As senhas não coincidem"
@@ -46,7 +46,7 @@ def change_password(
     now = utcnow()
     if user.troca_senha_bloqueada_ate and as_utc(user.troca_senha_bloqueada_ate) > now:
         remaining = (as_utc(user.troca_senha_bloqueada_ate) - now).total_seconds()
-        raise RateLimitError(MSG_LOCKED.format(minutes=max(1, int(remaining // 60) + 1)))
+        raise RateLimitError(MSG_LOCKED.format(wait=wait_text(remaining)))
 
     # Before checking the current password: comparing the two typed values reveals nothing.
     if new_password and new_password == current_password:
