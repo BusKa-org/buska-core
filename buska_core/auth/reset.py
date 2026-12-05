@@ -113,6 +113,8 @@ def reset_password(
     with transactional(session):
         user.senha_hash = hash_password(new_password)
         user.senha_alterada_em = utcnow()
+        user.falhas_troca_senha = 0
+        user.troca_senha_bloqueada_ate = None
         session.execute(delete(m).where(m.user_id == user.id))
     if attempt_model is not None:
         lockout.clear_failures(session, attempt_model, user.email, settings)
