@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
   `inline_images`, uses `MAIL_TIMEOUT_SECONDS` (new `Settings` field, default 10)
 - `validation.py`: `validate_cpf()`, `validate_coordinates()`
 - `geo.py`: `path_length_meters()`
+- `models.py`: SQLAlchemy declarative mixins for user, tenant, bus, stop,
+  address, notification, password-reset token and login-attempt models
+  (DDL matches municipal-backend; reset tokens are stored as a SHA-256 hash)
+- `schemas.py`: `BaseSchema`, `EnderecoInputSchema`, `EnderecoResponseSchema`
 
 ### Fixed
 - Errors with status >= 500 return a generic message instead of their own text
