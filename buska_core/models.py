@@ -124,6 +124,7 @@ class NotificacaoMixin(UUIDPkMixin, TimestampMixin):
             nullable=False,
         )
 
+    # A subclass defining its own __table_args__ must re-add this index.
     @declared_attr.directive
     def __table_args__(cls) -> tuple[Any, ...]:
         return (Index(f"idx_{cls.__tablename__}_usuario", "usuario_id"),)  # type: ignore[attr-defined]
