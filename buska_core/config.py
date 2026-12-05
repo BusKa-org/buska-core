@@ -55,6 +55,9 @@ class Settings:
         self.MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
         self.MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")
         self.MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
+        self.MAIL_TIMEOUT_SECONDS = self._get_int(
+            "MAIL_TIMEOUT_SECONDS", default=10, min_val=1, max_val=300
+        )
 
         self.FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8081")
 
@@ -63,6 +66,14 @@ class Settings:
         self.SQLALCHEMY_DATABASE_URI = (
             f"postgresql+psycopg2://{self.DB_USER}:{self.DB_PASSWORD}@"
             f"{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        )
+
+        self.FIREBASE_CREDENTIALS_FILE = os.getenv(
+            "FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json"
+        )
+        self.RUN_SCHEDULER = os.getenv("RUN_SCHEDULER", "").lower() in ("1", "true", "yes", "on")
+        self.SCHEDULER_JOBSTORE_URL = (
+            os.getenv("SCHEDULER_JOBSTORE_URL") or self.SQLALCHEMY_DATABASE_URI
         )
 
     def _get_required(self, key: str, default: str | None = None) -> str:

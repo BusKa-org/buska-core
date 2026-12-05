@@ -10,15 +10,23 @@ doesn't belong here (§5).
 
 | Module | Extracted from | Contains |
 |---|---|---|
-| `buska_core/exceptions.py` | `municipal-backend/app/core/exceptions.py` | Typed application exceptions (`NotFoundError`, `ValidationError`, `ForbiddenError`, `UnauthorizedError`, `ConflictError`) |
-| `buska_core/error_handlers.py` | `municipal-backend/app/core/error_handlers.py` | `register_error_handlers()` and `register_jwt_handlers()` — a consistent HTTP error contract for any Flask app built on this package |
+| `buska_core/exceptions.py` | `municipal-backend/app/core/exceptions.py` | Typed application exceptions (`NotFoundError`, `ValidationError`, `ForbiddenError`, `UnauthorizedError`, `ConflictError`, `RateLimitError`) |
+| `buska_core/error_handlers.py` | `municipal-backend/app/core/error_handlers.py` | `register_error_handlers()` and `register_jwt_handlers()` — a consistent HTTP error contract for any Flask app built on this package. 5xx bodies never echo the error text; `internal_error_message`/`payload_hook` customize the output. `register_jwt_handlers(is_revoked=...)` plus `issued_before_password_change()` revoke tokens older than a password change |
 | `buska_core/transaction.py` | `municipal-backend/app/core/transaction.py` | `transactional(session)` — commit/rollback context manager. Takes a `Session` explicitly instead of importing a project's global `db`, so this package doesn't need to own or assume any app's SQLAlchemy instance |
-| `buska_core/geo.py` | `municipal-backend/app/utils/geo_utils.py` | `haversine_distance_meters()` |
-| `buska_core/validation.py` | `municipal-backend/app/utils/validators.py` | `validate_uuid()`, `validate_email()`, `validate_password()` — CPF stayed behind, it's Brazil-specific |
+| `buska_core/geo.py` | `municipal-backend/app/utils/geo_utils.py` | `haversine_distance_meters()`, `path_length_meters()` |
+| `buska_core/validation.py` | `municipal-backend/app/utils/validators.py` | `validate_uuid()`, `validate_email()`, `validate_password()`, `validate_cpf()`, `validate_coordinates()` (the last from `routing_service`) |
 | `buska_core/security.py` | `municipal-backend/app/utils/security.py` | `setup_security_headers()`, `check_production_security()` — CSP defaults to `'self'` only now; the original's CDN/map-tile allowances and `'unsafe-inline'`/`'unsafe-eval'` are opt-in params instead of unconditional. Also now actually applies `SESSION_COOKIE_SECURE`/`HTTPONLY`/`SAMESITE`, which the original declared but never set |
-| `buska_core/notifications.py` | `municipal-backend/app/utils/email_sender.py` | `send_email()` — also fixes the original logging the mail password in plaintext on every send |
+| `buska_core/notifications.py` | `municipal-backend/app/utils/email_sender.py` | `send_email()`, `mail_configured()` — SMTP timeout (`MAIL_TIMEOUT_SECONDS`), generic `inline_images`; logs only subject/outcome, never recipient or credentials |
 | `buska_core/plugins.py` | `corporate-backend/app/__init__.py`'s `_discover_plugins()` | `discover_plugins(group)` — `group` has no default; "mebuska" isn't a settled product name |
+| `buska_core/auth/` | `municipal-backend/app/utils/senha_segura.py`, `app/services/login_guard.py`, `app/services/auth_service.py` | `hash_password`/`verify_password`, NIST new-password rules with HIBP lookup, per-e-mail login lockout (Postgres upsert), single-use hashed reset tokens consumed under a row lock, change-password with N-strikes lock, generic `login()` with `pre_login_checks`/`claims` hooks. Models are Protocols (`AuthUser`, `LoginAttempt`, `PasswordResetToken`); tunables in `AuthSettings` |
 | `buska_core/config.py` | `app/core/config.py` (byte-for-byte identical in both backends) | `Settings` — env-driven DB/JWT/mail/CORS/Firebase config with fail-fast validation in production. Designed for subclassing: construct via `Settings.load()` (or a subclass's), not `Settings()` directly, so validation covers subclass fields too |
+| `buska_core/logging.py` | `municipal-backend/app/utils/logger.py` | `setup_logging()` (JSON in prod), `setup_request_id_middleware()` (sets `g.request_id`), `AuditLogger`. Fixes the `+00:00Z` timestamp; client IP and e-mail are opt-in (`log_pii=True`) for LGPD |
+| `buska_core/bootstrap.py` | `municipal-backend/app/__init__.py` helpers | `configure_base()` (shared `app.config` keys, JWT cookie mode opt-in), `init_cors()`, `register_health_routes()`, `register_openapi_routes()` |
+| `buska_core/firebase.py` | `municipal-backend/app/__init__.py`'s `init_firebase()` | `init_firebase(settings)`. Needs the `firebase` extra |
+| `buska_core/scheduler.py` | `municipal-backend/app/utils/scheduler_setup.py`, `app/scheduler_main.py` | `init_scheduler()` (RUN_SCHEDULER gate, shared SQLAlchemy job store, paused API workers), `with_app_context()`, `run_scheduler_forever()`. Job lists stay in the apps. Needs the `scheduler` extra |
+| `buska_core/responses.py` | `municipal-backend/app/api/helpers.py` | `list_envelope()` |
+| `buska_core/models.py` | `municipal-backend/app/models/*` | Plain-SQLAlchemy declarative mixins (`UserMixin`, `TenantMixin`, `OnibusMixin`, `PontoMixin`, `EnderecoMixin`, `NotificacaoMixin`, `PasswordResetTokenMixin`, `LoginTentativaMixin`, plus `UUIDPkMixin`/`TimestampMixin`). No `db`, tables or migrations: apps keep concrete classes, tenant FK and role/status enums. DDL matches municipal's, except the reset token is stored as a hash |
+| `buska_core/schemas.py` | `municipal-backend/app/schemas/common.py`, `endereco_schema.py` | `BaseSchema` (drops unknown fields, strips strings recursively except passwords, `None` payload -> `{}`), `EnderecoInputSchema`/`EnderecoResponseSchema` with length checks from the column sizes |
 | `buska_core/testing.py` | `municipal-backend/tests/conftest.py` | pytest plugin (`pytest_plugins = ["buska_core.testing"]`, needs the `testing` extra): `AuthenticatedClient`, `Actor`, `QueryCounter`, a `query_counter` fixture (the app must define a `db_engine` fixture returning its SQLAlchemy `Engine`), and `require_test_database(engine, expected_name)` to call before `create_all`/`drop_all`. App/db/tenant/user fixtures and factories stay in the apps |
 
 Extraction sources only ever `municipal-backend`, never `corporate-backend` —
@@ -121,8 +129,9 @@ uv run mypy buska_core
 
 Step 2 of the migration plan in `ARQUITETURA_REPOSITORIOS.md` §6 — exceptions,
 error handlers, transaction, geo, validation, security, notifications,
-plugin-discovery, config, and the shared pytest plugin (`testing`) have
-landed. RBAC/authz and tenancy
+plugin-discovery, config, model mixins, base schemas, auth mechanics (`auth/`),
+app bootstrap (logging, CORS/health/OpenAPI, Firebase, scheduler, responses) and
+the shared pytest plugin (`testing`) have landed. RBAC/authz and tenancy
 (`Organizacao`) are still to come; both need real genericization work rather
 than a straight copy — `authz.py` is currently coupled to municipal-backend's
 `User`/`Gestor` models, and `Organizacao` is a full model with FKs throughout
