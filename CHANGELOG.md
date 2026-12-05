@@ -20,6 +20,16 @@ All notable changes to this project will be documented in this file.
   login lockout with exponential backoff (PostgreSQL), password reset tokens (SHA-256 hash
   stored, TTL, single use under `SELECT ... FOR UPDATE`), change password, generic `login()`;
   all tunables in `AuthSettings`
+- `logging.py`: `setup_logging()`, `setup_request_id_middleware()`, `JsonFormatter`,
+  `AuditLogger` — client IP and e-mail are only logged with `log_pii=True`
+- `bootstrap.py`: `configure_base()`, `init_cors()`, `register_health_routes()`,
+  `register_openapi_routes()`
+- `firebase.py`: `init_firebase()` (`firebase` extra)
+- `scheduler.py`: `init_scheduler()`, `with_app_context()`, `run_scheduler_forever()`
+  (`scheduler` extra)
+- `responses.py`: `list_envelope()`
+- `config.py`: `RUN_SCHEDULER`, `SCHEDULER_JOBSTORE_URL`, `FIREBASE_CREDENTIALS_FILE`
+- Dependencies: `flask-cors`, `python-json-logger`
 
 ### Fixed
 - Errors with status >= 500 return a generic message instead of their own text
