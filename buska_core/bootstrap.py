@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 from collections.abc import Callable, Sequence
 from datetime import timedelta
 from typing import Any
@@ -10,7 +11,7 @@ import click
 from flask import Flask, Response, jsonify
 from flask_cors import CORS
 from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, scoped_session
 
 from buska_core.config import Settings
 
@@ -104,7 +105,7 @@ def register_health_routes(
     def ready() -> tuple[Response, int]:
         try:
             result = ready_check()
-            if isinstance(result, Session):
+            if isinstance(result, (Session, scoped_session)):
                 result.execute(text("SELECT 1"))
             return jsonify(status="ok", ready=True), 200
         except Exception:
@@ -126,6 +127,7 @@ def register_openapi_routes(
         """Export the OpenAPI specification to a JSON file."""
         with app.test_request_context():
             spec = api.__schema__
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(spec, f, indent=2, ensure_ascii=False)
         click.echo(f"OpenAPI spec exported to {output_path}")
