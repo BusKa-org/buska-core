@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from flask import g, jsonify, request
@@ -9,6 +11,11 @@ from werkzeug.exceptions import HTTPException
 from buska_core.exceptions import AppError, ValidationError
 
 logger = logging.getLogger(__name__)
+
+INTERNAL_ERROR_MESSAGE = "Erro interno do servidor"
+
+PayloadHook = Callable[[dict[str, Any], Exception, int], dict[str, Any]]
+IsRevoked = Callable[[dict[str, Any], dict[str, Any]], bool]
 
 
 def _request_id() -> str | None:
@@ -36,14 +43,45 @@ def _error_payload(*, code: str, message: str, details: Any | None = None) -> di
     return payload
 
 
-def register_error_handlers(app) -> None:
+def register_error_handlers(
+    app,
+    *,
+    internal_error_message: str = INTERNAL_ERROR_MESSAGE,
+    payload_hook: PayloadHook | None = None,
+) -> None:
     """
     Registers a single, consistent error contract for the whole API.
     Do NOT duplicate handlers in create_app.
+
+    Any error with status >= 500 answers with `internal_error_message` instead
+    of its own text (which may carry SQL or other internals); the detail is logged.
+    `payload_hook(payload, err, status)` may rewrite every body before it is sent.
+
+    With Flask-RESTX, set `PROPAGATE_EXCEPTIONS = True`: otherwise RESTX answers
+    errors raised inside Resources with its own 500 and these handlers never run.
     """
+
+    def respond(payload: dict[str, Any], err: Exception, status: int):
+        if payload_hook is not None:
+            payload = payload_hook(payload, err, status)
+        return jsonify(payload), status
 
     @app.errorhandler(AppError)
     def handle_app_error(err: AppError):
+        if err.status_code >= 500:
+            logger.error(
+                "Application error code=%s status=%s path=%s method=%s request_id=%s: %s",
+                err.code,
+                err.status_code,
+                request.path,
+                request.method,
+                _request_id(),
+                err.message,
+                exc_info=err,
+            )
+            payload = _error_payload(code=err.code, message=internal_error_message)
+            return respond(payload, err, err.status_code)
+
         logger.warning(
             "Application error code=%s status=%s path=%s method=%s request_id=%s",
             err.code,
@@ -69,7 +107,7 @@ def register_error_handlers(app) -> None:
         if getattr(err, "field", None):
             payload["error"]["field"] = err.field
 
-        return jsonify(payload), err.status_code
+        return respond(payload, err, err.status_code)
 
     @app.errorhandler(MarshmallowValidationError)
     def handle_marshmallow_validation_error(err: MarshmallowValidationError):
@@ -91,33 +129,32 @@ def register_error_handlers(app) -> None:
             },
         )
 
-        return (
-            jsonify(
-                _error_payload(
-                    code="VALIDATION_ERROR", message="Erro de validação", details=details
-                )
-            ),
-            400,
+        payload = _error_payload(
+            code="VALIDATION_ERROR", message="Erro de validação", details=details
         )
+        return respond(payload, err, 400)
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(err: HTTPException):
         code = "HTTP_ERROR"
-        message = err.description or "Erro HTTP"
         status = err.code or 500
+        message = err.description or "Erro HTTP"
+        if status >= 500:
+            logger.error("HTTP exception status=%s: %s", status, message)
+            message = internal_error_message
+        else:
+            logger.warning(
+                "HTTP exception",
+                extra={
+                    "code": code,
+                    "status": status,
+                    "path": request.path,
+                    "method": request.method,
+                    "request_id": _request_id(),
+                },
+            )
 
-        logger.warning(
-            "HTTP exception",
-            extra={
-                "code": code,
-                "status": status,
-                "path": request.path,
-                "method": request.method,
-                "request_id": _request_id(),
-            },
-        )
-
-        return jsonify(_error_payload(code=code, message=message)), status
+        return respond(_error_payload(code=code, message=message), err, status)
 
     @app.errorhandler(Exception)
     def handle_unexpected_error(err: Exception):
@@ -133,13 +170,32 @@ def register_error_handlers(app) -> None:
             },
         )
 
-        return (
-            jsonify(_error_payload(code="INTERNAL_ERROR", message="Erro interno do servidor")),
-            500,
-        )
+        payload = _error_payload(code="INTERNAL_ERROR", message=internal_error_message)
+        return respond(payload, err, 500)
 
 
-def register_jwt_handlers(jwt: JWTManager) -> None:
+def issued_before_password_change(
+    password_changed_at: Callable[[Any], datetime | None],
+) -> IsRevoked:
+    """Build an `is_revoked` check that rejects tokens issued before the user's last
+    password change. `password_changed_at(sub)` returns that (timezone-aware) moment,
+    or None. Compose it with app-specific rules, e.g. `lambda h, p: check(h, p) or ...`.
+    """
+
+    def is_revoked(jwt_header: dict[str, Any], jwt_payload: dict[str, Any]) -> bool:
+        changed_at = password_changed_at(jwt_payload["sub"])
+        if changed_at is None:
+            return False
+        # Whole seconds: the token issued in the same request as the change stays valid.
+        return int(jwt_payload.get("iat", 0)) < int(changed_at.timestamp())
+
+    return is_revoked
+
+
+def register_jwt_handlers(jwt: JWTManager, *, is_revoked: IsRevoked | None = None) -> None:
+    if is_revoked is not None:
+        jwt.token_in_blocklist_loader(is_revoked)
+
     @jwt.unauthorized_loader
     def missing_token(reason: str):
         return (
