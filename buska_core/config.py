@@ -68,7 +68,7 @@ class Settings:
         self.FIREBASE_CREDENTIALS_FILE = os.getenv(
             "FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json"
         )
-        self.RUN_SCHEDULER = os.getenv("RUN_SCHEDULER", "").lower() in ("1", "true")
+        self.RUN_SCHEDULER = os.getenv("RUN_SCHEDULER", "").lower() in ("1", "true", "yes", "on")
         self.SCHEDULER_JOBSTORE_URL = (
             os.getenv("SCHEDULER_JOBSTORE_URL") or self.SQLALCHEMY_DATABASE_URI
         )
