@@ -174,3 +174,12 @@ def test_issued_before_password_change_through_jwt():
     future = datetime.now(UTC) + timedelta(minutes=5)
     client, headers = _jwt_app(issued_before_password_change(lambda sub: future))
     assert client.get("/protected", headers=headers).status_code == 401
+
+
+def test_issued_before_password_change_treats_naive_as_utc():
+    aware = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+    check = issued_before_password_change(lambda sub: aware.replace(tzinfo=None))
+    ts = int(aware.timestamp())
+
+    assert check({}, {"sub": "u1", "iat": ts - 1}) is True
+    assert check({}, {"sub": "u1", "iat": ts}) is False

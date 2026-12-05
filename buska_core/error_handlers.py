@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from flask import g, jsonify, request
@@ -140,7 +140,14 @@ def register_error_handlers(
         status = err.code or 500
         message = err.description or "Erro HTTP"
         if status >= 500:
-            logger.error("HTTP exception status=%s: %s", status, message)
+            logger.error(
+                "HTTP exception status=%s path=%s method=%s request_id=%s: %s",
+                status,
+                request.path,
+                request.method,
+                _request_id(),
+                message,
+            )
             message = internal_error_message
         else:
             logger.warning(
@@ -186,6 +193,8 @@ def issued_before_password_change(
         changed_at = password_changed_at(jwt_payload["sub"])
         if changed_at is None:
             return False
+        if changed_at.tzinfo is None:  # naive DB columns hold UTC; .timestamp() would assume local
+            changed_at = changed_at.replace(tzinfo=UTC)
         # Whole seconds: the token issued in the same request as the change stays valid.
         return int(jwt_payload.get("iat", 0)) < int(changed_at.timestamp())
 
