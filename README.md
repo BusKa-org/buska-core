@@ -121,7 +121,8 @@ uv run mypy buska_core
 
 Step 2 of the migration plan in `ARQUITETURA_REPOSITORIOS.md` §6 — exceptions,
 error handlers, transaction, geo, validation, security, notifications,
-plugin-discovery, and config have landed. RBAC/authz and tenancy
+plugin-discovery, config, and the shared pytest plugin (`testing`) have
+landed. RBAC/authz and tenancy
 (`Organizacao`) are still to come; both need real genericization work rather
 than a straight copy — `authz.py` is currently coupled to municipal-backend's
 `User`/`Gestor` models, and `Organizacao` is a full model with FKs throughout
