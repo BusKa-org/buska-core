@@ -20,7 +20,7 @@ doesn't belong here (§5).
 | `buska_core/plugins.py` | `corporate-backend/app/__init__.py`'s `_discover_plugins()` | `discover_plugins(group)` — `group` has no default; "mebuska" isn't a settled product name |
 | `buska_core/config.py` | `app/core/config.py` (byte-for-byte identical in both backends) | `Settings` — env-driven DB/JWT/mail/CORS/Firebase config with fail-fast validation in production. Designed for subclassing: construct via `Settings.load()` (or a subclass's), not `Settings()` directly, so validation covers subclass fields too |
 | `buska_core/models.py` | `municipal-backend/app/models/*` | Plain-SQLAlchemy declarative mixins (`UserMixin`, `TenantMixin`, `OnibusMixin`, `PontoMixin`, `EnderecoMixin`, `NotificacaoMixin`, `PasswordResetTokenMixin`, `LoginTentativaMixin`, plus `UUIDPkMixin`/`TimestampMixin`). No `db`, tables or migrations: apps keep concrete classes, tenant FK and role/status enums. DDL matches municipal's, except the reset token is stored as a hash |
-| `buska_core/schemas.py` | `municipal-backend/app/schemas/common.py`, `endereco_schema.py` | `BaseSchema` (drops unknown fields, strips strings recursively, `None` payload -> `{}`), `EnderecoInputSchema`/`EnderecoResponseSchema` with length checks from the column sizes |
+| `buska_core/schemas.py` | `municipal-backend/app/schemas/common.py`, `endereco_schema.py` | `BaseSchema` (drops unknown fields, strips strings recursively except passwords, `None` payload -> `{}`), `EnderecoInputSchema`/`EnderecoResponseSchema` with length checks from the column sizes |
 
 Extraction sources only ever `municipal-backend`, never `corporate-backend` —
 anything touched inside `corporate-backend` since its 2026-08-03 fork was
