@@ -150,7 +150,10 @@ class PasswordResetTokenMixin:
         return hashlib.sha256(token.encode()).hexdigest()
 
     def is_expired(self) -> bool:
-        return bool(datetime.now(UTC) >= self.expires_at)
+        expires_at = self.expires_at
+        if expires_at.tzinfo is None:  # SQLite and unflushed objects give naive datetimes
+            expires_at = expires_at.replace(tzinfo=UTC)
+        return bool(datetime.now(UTC) >= expires_at)
 
 
 class LoginTentativaMixin:

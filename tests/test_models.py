@@ -338,3 +338,8 @@ def test_password_reset_token_hash_and_expiry():
     assert token.is_expired()
     token.expires_at = datetime.now(UTC) + timedelta(minutes=5)
     assert not token.is_expired()
+
+
+def test_password_reset_token_expiry_accepts_naive_utc():
+    naive_past = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=1)
+    assert PasswordResetToken(expires_at=naive_past).is_expired()
