@@ -51,3 +51,15 @@ def test_endereco_input_rejects_blank_after_strip():
 
 def test_endereco_response_dumps_missing_as_none():
     assert EnderecoResponseSchema().dump({"cidade": "X"})["logradouro"] is None
+
+
+@pytest.mark.parametrize("field,value", [("latitude", 90.1), ("longitude", -180.1)])
+def test_endereco_input_rejects_out_of_range_coordinates(field, value):
+    with pytest.raises(ValidationError) as exc:
+        EnderecoInputSchema().load({**ENDERECO, field: value})
+    assert field in exc.value.messages
+
+
+def test_endereco_input_loads_optional_estado_and_complemento():
+    data = EnderecoInputSchema().load({**ENDERECO, "estado": "PB", "complemento": "Apto 1"})
+    assert (data["estado"], data["complemento"]) == ("PB", "Apto 1")

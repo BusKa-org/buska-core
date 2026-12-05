@@ -30,8 +30,10 @@ class EnderecoInputSchema(BaseSchema):
     bairro = fields.String(required=True, validate=validate.Length(min=1, max=100))
     cidade = fields.String(required=True, validate=validate.Length(min=1, max=100))
     cep = fields.String(required=True, validate=validate.Length(min=1, max=10))
-    latitude = fields.Float(required=True)
-    longitude = fields.Float(required=True)
+    estado = fields.String(validate=validate.Length(max=2))
+    complemento = fields.String(validate=validate.Length(max=100))
+    latitude = fields.Float(required=True, validate=validate.Range(min=-90, max=90))
+    longitude = fields.Float(required=True, validate=validate.Range(min=-180, max=180))
 
 
 class EnderecoResponseSchema(BaseSchema):
@@ -40,5 +42,7 @@ class EnderecoResponseSchema(BaseSchema):
     bairro = fields.String(dump_default=None)
     cidade = fields.String(dump_default=None)
     cep = fields.String(dump_default=None)
+    estado = fields.String(dump_default=None)
+    complemento = fields.String(dump_default=None)
     latitude = fields.Float(dump_default=None)
     longitude = fields.Float(dump_default=None)
