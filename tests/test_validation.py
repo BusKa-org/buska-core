@@ -101,3 +101,13 @@ def test_validate_password_rejects_too_short():
 def test_validate_password_respects_custom_min_length():
     with pytest.raises(ValidationError, match="mínimo 12"):
         validate_password("shortish", min_length=12)
+
+
+def test_validate_password_rejects_whitespace_only():
+    with pytest.raises(ValidationError):
+        validate_password(" " * 10)
+
+
+def test_validate_cpf_rejects_non_string():
+    with pytest.raises(ValidationError):
+        validate_cpf(None)  # type: ignore[arg-type]

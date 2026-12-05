@@ -47,7 +47,7 @@ def validate_email(
 
 def validate_password(password: str, *, min_length: int = 8, field_name: str = "Senha") -> str:
     """Validate a password meets a minimum length. Returns it unchanged."""
-    if len(password) < min_length:
+    if len(password) < min_length or not password.strip():
         raise ValidationError(f"{field_name} deve ter no mínimo {min_length} caracteres")
 
     return password
@@ -71,6 +71,8 @@ def _cpf_check_digit(digits: str) -> int:
 
 def validate_cpf(cpf: str) -> str:
     """Validate a Brazilian CPF (formatting allowed). Returns its 11 digits."""
+    if not isinstance(cpf, str):
+        raise ValidationError("CPF deve ser texto")
     digits = re.sub(r"[^0-9]", "", cpf)
 
     if len(digits) != 11:
