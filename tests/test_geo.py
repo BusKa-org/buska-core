@@ -1,4 +1,6 @@
-from buska_core.geo import haversine_distance_meters
+import pytest
+
+from buska_core.geo import haversine_distance_meters, path_length_meters
 
 
 def test_same_point_is_zero_distance():
@@ -16,3 +18,14 @@ def test_accepts_string_coordinates():
     # Callers sometimes pass Decimal/str lat-lon straight from a DB row.
     distance = haversine_distance_meters("-7.115", "-34.861", "-7.115", "-34.861")
     assert distance == 0
+
+
+def test_path_length_sums_segments():
+    a, b, c = (-7.115, -34.86), (-7.12, -34.87), (-7.13, -34.88)
+    expected = haversine_distance_meters(*a, *b) + haversine_distance_meters(*b, *c)
+    assert path_length_meters(iter([a, b, c])) == pytest.approx(expected)
+
+
+def test_path_length_of_short_paths_is_zero():
+    assert path_length_meters([]) == 0
+    assert path_length_meters([(1.0, 2.0)]) == 0

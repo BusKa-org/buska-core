@@ -55,6 +55,9 @@ class Settings:
         self.MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
         self.MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")
         self.MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
+        self.MAIL_TIMEOUT_SECONDS = self._get_int(
+            "MAIL_TIMEOUT_SECONDS", default=10, min_val=1, max_val=300
+        )
 
         self.FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8081")
 
