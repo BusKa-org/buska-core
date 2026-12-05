@@ -35,7 +35,13 @@ def test_delay_schedule_follows_settings():
 
 @pytest.mark.parametrize(
     "seconds, text",
-    [(0.2, "1 segundo"), (29.5, "30 segundos"), (59, "1 minuto"), (200, "4 minutos")],
+    [
+        (0.2, "1 segundo"),
+        (29.5, "30 segundos"),
+        (59, "59 segundos"),
+        (60, "1 minuto"),
+        (200, "4 minutos"),
+    ],
 )
 def test_wait_text(seconds, text):
     assert wait_text(seconds) == text

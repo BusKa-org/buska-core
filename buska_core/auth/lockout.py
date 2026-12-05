@@ -12,10 +12,11 @@ can't be lost. The model needs a primary key `chave` plus `falhas`, `bloqueado_a
 `atualizado_em` (timezone-aware) columns.
 """
 
+import math
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import case, delete, update
+from sqlalchemy import case, delete, or_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -41,7 +42,7 @@ def lockout_delay_seconds(failures: int, settings: AuthSettings) -> int:
 
 def wait_text(seconds: float) -> str:
     """pt-BR, rounded up: "30 segundos", "1 minuto", "4 minutos"."""
-    seconds = int(seconds) + 1
+    seconds = max(1, math.ceil(seconds))
     if seconds < 60:
         return f"{seconds} segundos" if seconds > 1 else "1 segundo"
     minutes = (seconds + 59) // 60
@@ -105,7 +106,12 @@ def register_failure(
             )
 
         # Drop stale rows so made-up e-mails don't grow the table forever.
-        session.execute(delete(m).where(m.atualizado_em < stale_before))
+        session.execute(
+            delete(m).where(
+                m.atualizado_em < stale_before,
+                or_(m.bloqueado_ate.is_(None), m.bloqueado_ate < now),
+            )
+        )
     return wait
 
 
