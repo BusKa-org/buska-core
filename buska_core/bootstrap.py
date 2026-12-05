@@ -69,10 +69,11 @@ def init_cors(
     methods: Sequence[str] = DEFAULT_CORS_METHODS,
     max_age: int = 86400,
 ) -> None:
+    # Browsers reject credentials with a wildcard origin; headers-only (Bearer) auth still works.
     CORS(
         app,
         origins=settings.CORS_ORIGINS,
-        supports_credentials=True,
+        supports_credentials="*" not in settings.CORS_ORIGINS,
         allow_headers=list(allow_headers),
         expose_headers=list(expose_headers),
         methods=list(methods),

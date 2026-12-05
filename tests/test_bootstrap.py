@@ -67,6 +67,24 @@ def test_init_cors_headers(settings):
     assert resp.headers["Access-Control-Expose-Headers"] == "X-Request-ID"
 
 
+@pytest.mark.parametrize(
+    ("origins", "credentials"),
+    [("*", None), (["https://a.test", "*"], None), (["https://a.test"], "true")],
+)
+def test_init_cors_never_sends_credentials_with_wildcard(settings, origins, credentials):
+    settings.CORS_ORIGINS = origins
+    app = Flask(__name__)
+    init_cors(app, settings)
+
+    @app.get("/x")
+    def x():
+        return "ok"
+
+    resp = app.test_client().get("/x", headers={"Origin": "https://a.test"})
+    assert resp.headers.get("Access-Control-Allow-Origin") is not None
+    assert resp.headers.get("Access-Control-Allow-Credentials") == credentials
+
+
 def _health_client(ready_check):
     app = Flask(__name__)
     register_health_routes(app, service_name="svc", ready_check=ready_check, environment="test")
