@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `auth/`: password hashing, NIST new-password rules (HIBP k-anonymity), per-e-mail
+  login lockout with exponential backoff (PostgreSQL), password reset tokens (SHA-256 hash
+  stored, TTL, single use under `SELECT ... FOR UPDATE`), change password, generic `login()`;
+  all tunables in `AuthSettings`
+- `exceptions.py`: `RateLimitError` (429)
+
 ## [0.2.0] - 2026-10-07
 
 ### Added
