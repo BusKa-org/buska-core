@@ -5,6 +5,7 @@ consumer opts in with ``log_pii=True`` (LGPD).
 """
 
 import logging
+import re
 import sys
 import uuid
 from collections.abc import Iterable
@@ -12,10 +13,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from flask import Flask, Response, g, has_request_context, request
+from flask.logging import default_handler
 from pythonjsonlogger.json import JsonFormatter as _BaseJsonFormatter
 
 NO_REQUEST_ID = "no-request-id"
 MAX_REQUEST_ID_LENGTH = 128
+_REQUEST_ID_RE = re.compile(rf"[A-Za-z0-9._:-]{{1,{MAX_REQUEST_ID_LENGTH}}}")
 
 
 class RequestIdFilter(logging.Filter):
@@ -84,6 +87,9 @@ def setup_logging(
     console_handler.addFilter(RequestIdFilter(log_pii=log_pii))
     root_logger.addHandler(console_handler)
 
+    # Flask attaches default_handler if app.logger was touched before this; it
+    # would print every app.logger line a second time next to the root handler.
+    app.logger.removeHandler(default_handler)
     logging.getLogger(app_logger_name).setLevel(log_level)
     for name in noisy_loggers:
         logging.getLogger(name).setLevel(logging.WARNING)
@@ -98,8 +104,8 @@ def setup_request_id_middleware(app: Flask) -> None:
     @app.before_request
     def add_request_id() -> None:
         incoming = request.headers.get("X-Request-ID", "")
-        # Client-controlled value that ends up in logs: bound its size.
-        valid = 0 < len(incoming) <= MAX_REQUEST_ID_LENGTH
+        # Client-controlled value that ends up in logs: bound size and charset.
+        valid = _REQUEST_ID_RE.fullmatch(incoming) is not None
         g.request_id = incoming if valid else str(uuid.uuid4())
 
     @app.after_request
