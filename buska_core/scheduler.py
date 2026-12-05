@@ -18,7 +18,9 @@ import threading
 from collections.abc import Callable
 from typing import Any, TypeVar
 
+from apscheduler.job import Job
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
+from apscheduler.schedulers.base import STATE_RUNNING
 from flask import Flask
 from flask_apscheduler import APScheduler
 
@@ -34,16 +36,29 @@ def init_scheduler(
     scheduler: APScheduler,
     *,
     settings: Settings,
-    register_jobs: Callable[[APScheduler], None],
+    register_jobs: Callable[[Callable[..., Job]], None],
 ) -> None:
-    """Bind the scheduler to app and start it; register_jobs runs only when RUN_SCHEDULER is on."""
+    """Bind the scheduler to app and start it.
+
+    register_jobs runs only when RUN_SCHEDULER is on and gets ``add_job``
+    with ``replace_existing=True``: the store persists jobs across restarts,
+    so re-adding the same ids must not raise ConflictingIdError.
+    """
+    # The scheduler is module-level (with_app_context needs that), so a second
+    # create_app() in the same process (tests) must rebind it, not crash.
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
+
     app.config.setdefault(
         "SCHEDULER_JOBSTORES", {"default": SQLAlchemyJobStore(url=settings.SCHEDULER_JOBSTORE_URL)}
     )
+    # Jobs added by API workers are only seen at the runner's next wakeup,
+    # often well past APScheduler's 1s default grace: run them late, not never.
+    app.config.setdefault("SCHEDULER_JOB_DEFAULTS", {"misfire_grace_time": None})
     scheduler.init_app(app)
 
     if settings.RUN_SCHEDULER:
-        register_jobs(scheduler)
+        register_jobs(functools.partial(scheduler.add_job, replace_existing=True))
     else:
         logger.info("RUN_SCHEDULER off: no periodic jobs registered in this process.")
 
@@ -82,7 +97,11 @@ def run_scheduler_forever(create_app: Callable[[], Flask]) -> None:
     jobs = scheduler.get_jobs()
 
     # Fail loudly: a misconfigured scheduler idling silently is how jobs stop
-    # running in production without anyone noticing.
+    # running in production without anyone noticing. The persistent store can
+    # hold jobs even with RUN_SCHEDULER off, and FLASK_DEBUG makes
+    # flask-apscheduler skip start(), so check the state too.
+    if scheduler.state != STATE_RUNNING:
+        raise SystemExit("Scheduler is not running. Is RUN_SCHEDULER on (and FLASK_DEBUG off)?")
     if not jobs:
         raise SystemExit("No jobs registered. Is RUN_SCHEDULER on?")
 

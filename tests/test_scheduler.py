@@ -15,8 +15,8 @@ def app_name_job():
     return current_app.name
 
 
-def _register_tick(scheduler):
-    scheduler.add_job(id="tick", func=app_name_job, trigger="interval", hours=1)
+def _register_tick(add_job):
+    add_job(id="tick", func=app_name_job, trigger="interval", hours=1)
 
 
 @pytest.fixture()
@@ -73,8 +73,27 @@ def test_with_app_context_without_app_skips():
 
 def test_run_forever_fails_loudly_without_jobs(make_app):
     app, _ = make_app(run=False, register=lambda s: None)
+    with pytest.raises(SystemExit, match="not running"):
+        run_scheduler_forever(lambda: app)
+
+
+def test_run_forever_fails_loudly_when_running_without_jobs(make_app):
+    app, _ = make_app(run=True, register=lambda s: None)
     with pytest.raises(SystemExit, match="No jobs registered"):
         run_scheduler_forever(lambda: app)
+
+
+def test_restart_with_persisted_jobs_replaces_them(make_app):
+    make_app(run=True)[1].shutdown(wait=False)
+    _, scheduler = make_app(run=True)
+    assert [j.id for j in scheduler.get_jobs()] == ["tick"]
+
+
+def test_init_twice_on_same_scheduler_rebinds(make_app):
+    shared = APScheduler()
+    make_app(run=False, register=lambda s: None, scheduler=shared)
+    app, _ = make_app(run=False, register=lambda s: None, scheduler=shared)
+    assert shared.app is app
 
 
 def test_run_forever_blocks_when_jobs_exist(make_app, monkeypatch):
