@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
   address, notification, password-reset token and login-attempt models
   (DDL matches municipal-backend; reset tokens are stored as a SHA-256 hash)
 - `schemas.py`: `BaseSchema`, `EnderecoInputSchema`, `EnderecoResponseSchema`
+- `auth/`: password hashing, NIST new-password rules (HIBP k-anonymity), per-e-mail
+  login lockout with exponential backoff (PostgreSQL), password reset tokens (SHA-256 hash
+  stored, TTL, single use under `SELECT ... FOR UPDATE`), change password, generic `login()`;
+  all tunables in `AuthSettings`
 
 ### Fixed
 - Errors with status >= 500 return a generic message instead of their own text
