@@ -30,6 +30,9 @@ All notable changes to this project will be documented in this file.
 - `responses.py`: `list_envelope()`
 - `config.py`: `RUN_SCHEDULER`, `SCHEDULER_JOBSTORE_URL`, `FIREBASE_CREDENTIALS_FILE`
 - Dependencies: `flask-cors`, `python-json-logger`
+- `testing.py`: pytest plugin with `AuthenticatedClient`, `Actor`, `QueryCounter`,
+  a `query_counter` fixture (needs an app-defined `db_engine` fixture) and
+  `require_test_database()`; `testing` extra pulls in pytest
 
 ### Fixed
 - Errors with status >= 500 return a generic message instead of their own text
