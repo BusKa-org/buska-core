@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `testing.py`: pytest plugin with `AuthenticatedClient`, `Actor`, `QueryCounter`,
+  a `query_counter` fixture (needs an app-defined `db_engine` fixture) and
+  `require_test_database()`; `testing` extra pulls in pytest
+
 ## [0.2.0] - 2026-10-07
 
 ### Added
