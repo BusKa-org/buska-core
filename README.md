@@ -19,6 +19,11 @@ doesn't belong here (§5).
 | `buska_core/notifications.py` | `municipal-backend/app/utils/email_sender.py` | `send_email()` — also fixes the original logging the mail password in plaintext on every send |
 | `buska_core/plugins.py` | `corporate-backend/app/__init__.py`'s `_discover_plugins()` | `discover_plugins(group)` — `group` has no default; "mebuska" isn't a settled product name |
 | `buska_core/config.py` | `app/core/config.py` (byte-for-byte identical in both backends) | `Settings` — env-driven DB/JWT/mail/CORS/Firebase config with fail-fast validation in production. Designed for subclassing: construct via `Settings.load()` (or a subclass's), not `Settings()` directly, so validation covers subclass fields too |
+| `buska_core/logging.py` | `municipal-backend/app/utils/logger.py` | `setup_logging()` (JSON in prod), `setup_request_id_middleware()` (sets `g.request_id`), `AuditLogger`. Fixes the `+00:00Z` timestamp; client IP and e-mail are opt-in (`log_pii=True`) for LGPD |
+| `buska_core/bootstrap.py` | `municipal-backend/app/__init__.py` helpers | `configure_base()` (shared `app.config` keys, JWT cookie mode opt-in), `init_cors()`, `register_health_routes()`, `register_openapi_routes()` |
+| `buska_core/firebase.py` | `municipal-backend/app/__init__.py`'s `init_firebase()` | `init_firebase(settings)`. Needs the `firebase` extra |
+| `buska_core/scheduler.py` | `municipal-backend/app/utils/scheduler_setup.py`, `app/scheduler_main.py` | `init_scheduler()` (RUN_SCHEDULER gate, shared SQLAlchemy job store, paused API workers), `with_app_context()`, `run_scheduler_forever()`. Job lists stay in the apps. Needs the `scheduler` extra |
+| `buska_core/responses.py` | `municipal-backend/app/api/helpers.py` | `list_envelope()` |
 
 Extraction sources only ever `municipal-backend`, never `corporate-backend` —
 anything touched inside `corporate-backend` since its 2026-08-03 fork was

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `logging.py`: `setup_logging()`, `setup_request_id_middleware()`, `JsonFormatter`,
+  `AuditLogger` — client IP and e-mail are only logged with `log_pii=True`
+- `bootstrap.py`: `configure_base()`, `init_cors()`, `register_health_routes()`,
+  `register_openapi_routes()`
+- `firebase.py`: `init_firebase()` (`firebase` extra)
+- `scheduler.py`: `init_scheduler()`, `with_app_context()`, `run_scheduler_forever()`
+  (`scheduler` extra)
+- `responses.py`: `list_envelope()`
+- `config.py`: `RUN_SCHEDULER`, `SCHEDULER_JOBSTORE_URL`, `FIREBASE_CREDENTIALS_FILE`
+- Dependencies: `flask-cors`, `python-json-logger`
+
 ## [0.2.0] - 2026-10-07
 
 ### Added
