@@ -17,7 +17,7 @@ from sqlalchemy.engine import Engine
 class AuthenticatedClient:
     def __init__(self, flask_client: Any, default_headers: dict[str, str]):
         self._client = flask_client
-        self._default_headers = default_headers
+        self._default_headers = dict(default_headers)
 
     def _merge(self, headers: dict[str, str] | None) -> dict[str, str]:
         merged = dict(self._default_headers)
