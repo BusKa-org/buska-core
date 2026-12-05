@@ -65,6 +65,14 @@ class Settings:
             f"{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         )
 
+        self.FIREBASE_CREDENTIALS_FILE = os.getenv(
+            "FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json"
+        )
+        self.RUN_SCHEDULER = os.getenv("RUN_SCHEDULER", "").lower() in ("1", "true")
+        self.SCHEDULER_JOBSTORE_URL = (
+            os.getenv("SCHEDULER_JOBSTORE_URL") or self.SQLALCHEMY_DATABASE_URI
+        )
+
     def _get_required(self, key: str, default: str | None = None) -> str:
         """Get a required string value."""
         value = os.getenv(key, default if self.DEBUG else None)

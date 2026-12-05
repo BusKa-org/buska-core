@@ -81,3 +81,20 @@ def test_subclass_fields_are_covered_by_a_single_validation_pass(monkeypatch):
 
 def test_firebase_credentials_optional_and_none_by_default():
     assert Settings.load().FIREBASE_CREDENTIALS is None
+
+
+def test_scheduler_and_firebase_defaults(monkeypatch):
+    for key in ("RUN_SCHEDULER", "SCHEDULER_JOBSTORE_URL", "FIREBASE_CREDENTIALS_FILE"):
+        monkeypatch.delenv(key, raising=False)
+    settings = Settings.load()
+    assert settings.RUN_SCHEDULER is False
+    assert settings.SCHEDULER_JOBSTORE_URL == settings.SQLALCHEMY_DATABASE_URI
+    assert settings.FIREBASE_CREDENTIALS_FILE == "firebase-credentials.json"
+
+
+def test_scheduler_settings_from_env(monkeypatch):
+    monkeypatch.setenv("RUN_SCHEDULER", "1")
+    monkeypatch.setenv("SCHEDULER_JOBSTORE_URL", "sqlite:///jobs.sqlite")
+    settings = Settings.load()
+    assert settings.RUN_SCHEDULER is True
+    assert settings.SCHEDULER_JOBSTORE_URL == "sqlite:///jobs.sqlite"
