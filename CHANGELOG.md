@@ -4,35 +4,35 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
+- `models.py`: SQLAlchemy declarative mixins for user, tenant, bus, stop, address,
+  notification, password-reset token and login-attempt models (DDL matches
+  municipal-backend, except reset tokens are stored as a SHA-256 hash)
+- `schemas.py`: `BaseSchema` (drops unknown fields, strips strings but never
+  passwords), `EnderecoInputSchema`, `EnderecoResponseSchema`
+- `auth/`: password hashing, NIST new-password rules with HIBP lookup, per-e-mail
+  login lockout (PostgreSQL), single-use hashed reset tokens, change password,
+  generic `login()`; tunables in `AuthSettings`
+- App bootstrap: `logging.py` (JSON logs, request IDs, `AuditLogger`; PII only with
+  `log_pii=True`), `bootstrap.py` (`configure_base()`, `init_cors()` — no
+  credentials with a `*` origin — health and OpenAPI routes), `firebase.py` (`firebase` extra), `scheduler.py` (`scheduler`
+  extra), `responses.py` (`list_envelope()`)
+- `testing.py`: pytest plugin (`AuthenticatedClient`, `Actor`, `QueryCounter`,
+  `require_test_database()`), `testing` extra
 - `exceptions.py`: `RateLimitError` (429)
-- `error_handlers.py`: `register_error_handlers(internal_error_message=, payload_hook=)`;
+- `error_handlers.py`: `internal_error_message=`/`payload_hook=`;
   `register_jwt_handlers(is_revoked=)` and `issued_before_password_change()`
-- `notifications.py`: `mail_configured()`; `send_email()` returns bool, takes
-  `inline_images`, uses `MAIL_TIMEOUT_SECONDS` (new `Settings` field, default 10)
-- `validation.py`: `validate_cpf()`, `validate_coordinates()`
-- `geo.py`: `path_length_meters()`
-- `models.py`: SQLAlchemy declarative mixins for user, tenant, bus, stop,
-  address, notification, password-reset token and login-attempt models
-  (DDL matches municipal-backend; reset tokens are stored as a SHA-256 hash)
-- `schemas.py`: `BaseSchema`, `EnderecoInputSchema`, `EnderecoResponseSchema`
-- `auth/`: password hashing, NIST new-password rules (HIBP k-anonymity), per-e-mail
-  login lockout with exponential backoff (PostgreSQL), password reset tokens (SHA-256 hash
-  stored, TTL, single use under `SELECT ... FOR UPDATE`), change password, generic `login()`;
-  all tunables in `AuthSettings`
-- `logging.py`: `setup_logging()`, `setup_request_id_middleware()`, `JsonFormatter`,
-  `AuditLogger` — client IP and e-mail are only logged with `log_pii=True`
-- `bootstrap.py`: `configure_base()`, `init_cors()`, `register_health_routes()`,
-  `register_openapi_routes()`
-- `firebase.py`: `init_firebase()` (`firebase` extra)
-- `scheduler.py`: `init_scheduler()`, `with_app_context()`, `run_scheduler_forever()`
-  (`scheduler` extra)
-- `responses.py`: `list_envelope()`
-- `config.py`: `RUN_SCHEDULER`, `SCHEDULER_JOBSTORE_URL`, `FIREBASE_CREDENTIALS_FILE`
+- `notifications.py`: `mail_configured()`; `send_email()` takes `inline_images`
+- `validation.py`: `validate_cpf()`, `validate_coordinates()`; `geo.py`:
+  `path_length_meters()`
+- `Settings`: `MAIL_TIMEOUT_SECONDS`, `RUN_SCHEDULER`, `SCHEDULER_JOBSTORE_URL`,
+  `FIREBASE_CREDENTIALS_FILE` (all with defaults)
 - Dependencies: `flask-cors`, `python-json-logger`
-- `testing.py`: pytest plugin with `AuthenticatedClient`, `Actor`, `QueryCounter`,
-  a `query_counter` fixture (needs an app-defined `db_engine` fixture) and
-  `require_test_database()`; `testing` extra pulls in pytest
+
+### Changed
+- `send_email()` returns `bool` instead of `None`
 
 ### Fixed
 - Errors with status >= 500 return a generic message instead of their own text
