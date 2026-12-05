@@ -45,6 +45,8 @@ def request_password_reset(
     """Create a reset token and e-mail its link if the user exists.
 
     Returns silently for unknown e-mails so the response doesn't reveal which accounts exist.
+    A new request replaces the user's earlier tokens. Rate-limit the endpoint in the app, and
+    make `send_email` enqueue rather than send inline, or response time reveals known e-mails.
     """
     settings = settings or AuthSettings()
     try:
@@ -61,6 +63,7 @@ def request_password_reset(
     expires_at = utcnow() + settings.reset_token_ttl
     m: Any = token_model
     with transactional(session):
+        session.execute(delete(m).where(m.user_id == user.id))
         session.add(m(user_id=user.id, token_hash=hash_reset_token(token), expires_at=expires_at))
 
     link = f"{base_url.rstrip('/')}/{settings.reset_link_path.strip('/')}/{token}"
