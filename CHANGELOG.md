@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `models.py`: SQLAlchemy declarative mixins for user, tenant, bus, stop,
+  address, notification, password-reset token and login-attempt models
+  (DDL matches municipal-backend; reset tokens are stored as a SHA-256 hash)
+- `schemas.py`: `BaseSchema`, `EnderecoInputSchema`, `EnderecoResponseSchema`
+
 ## [0.2.0] - 2026-10-07
 
 ### Added
