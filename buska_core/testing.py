@@ -76,8 +76,11 @@ class QueryCounter:
         return "\n".join(lines)
 
     def assert_at_most(self, expected: int) -> None:
-        msg = f"expected at most {expected} queries, got {self.count}\n{self.report()}"
-        assert self.count <= expected, msg
+        # Explicit raise, not `assert`: `python -O` would strip it and pass silently.
+        if self.count > expected:
+            raise AssertionError(
+                f"expected at most {expected} queries, got {self.count}\n{self.report()}"
+            )
 
 
 @pytest.fixture()
