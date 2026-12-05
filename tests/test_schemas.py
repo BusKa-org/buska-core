@@ -25,6 +25,49 @@ def test_base_schema_excludes_unknown_and_strips_recursively():
     }
 
 
+def test_base_schema_never_strips_passwords():
+    class S(BaseSchema):
+        senha = fields.String()
+        nova_senha = fields.String()
+        current_password = fields.String(data_key="currentPassword")
+        pin = fields.String(metadata={"strip": False})
+        password_hint = fields.String(metadata={"strip": True})
+        nested = fields.Dict()
+        nome = fields.String()
+
+    raw = {
+        "senha": " a b ",
+        "nova_senha": " c ",
+        "currentPassword": " d ",
+        "pin": " 1 ",
+        "password_hint": " h ",
+        "nested": {"password": " e ", "x": " y "},
+        "nome": " n ",
+    }
+    assert S().load(raw) == {
+        "senha": " a b ",
+        "nova_senha": " c ",
+        "current_password": " d ",
+        "pin": " 1 ",
+        "password_hint": "h",
+        "nested": {"password": " e ", "x": "y"},
+        "nome": "n",
+    }
+
+
+def test_nested_base_schema_applies_its_own_strip_markers():
+    class Inner(BaseSchema):
+        pin = fields.String(metadata={"strip": False})
+        nome = fields.String()
+
+    class Outer(BaseSchema):
+        inner = fields.Nested(Inner)
+
+    assert Outer().load({"inner": {"pin": " 1 ", "nome": " n "}}) == {
+        "inner": {"pin": " 1 ", "nome": "n"}
+    }
+
+
 def test_base_schema_treats_none_as_empty_payload():
     assert BaseSchema().load(None) == {}
 
