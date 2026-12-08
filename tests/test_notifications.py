@@ -1,11 +1,19 @@
+import os
 import smtplib
+import uuid
+from datetime import UTC, datetime, timedelta
 from email import message_from_string
 from unittest.mock import MagicMock, patch
 
 import pytest
 from flask import Flask
+from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import DeclarativeBase, Session
 
-from buska_core.notifications import mail_configured, send_email
+from buska_core.exceptions import NotFoundError
+from buska_core.models import NotificacaoMixin, UUIDPkMixin
+from buska_core.notifications import NotificationService, mail_configured, send_email
 
 # Smallest valid GIF, so MIMEImage can detect the subtype.
 GIF = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"
@@ -123,3 +131,140 @@ def test_inline_svg_from_path(server, tmp_path):
 
     images = [p for p in _sent_message(server).walk() if p.get_content_maintype() == "image"]
     assert [p.get_content_type() for p in images] == ["image/svg+xml"]
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Usuario(UUIDPkMixin, Base):
+    __tablename__ = "usuario"
+
+
+class Notificacao(NotificacaoMixin, Base):
+    __tablename__ = "notificacoes"
+
+
+class FakeSender:
+    def __init__(self):
+        self.sent = []
+        self.data = []
+
+    def send(self, token, title, body):
+        self.sent.append((token, title, body))
+
+    def send_data(self, token, data, collapse_key):
+        self.data.append((token, data, collapse_key))
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+def session(request):
+    url = "sqlite://"
+    if request.param == "postgresql":
+        url = os.getenv("BUSKA_CORE_TEST_DATABASE_URL") or pytest.skip("no PostgreSQL URL")
+    engine = create_engine(url)
+    try:
+        engine.connect().close()
+    except OperationalError:
+        pytest.skip("PostgreSQL not reachable")
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        yield s
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+@pytest.fixture()
+def sender():
+    return FakeSender()
+
+
+@pytest.fixture()
+def service(session, sender):
+    return NotificationService(session, Notificacao, sender)
+
+
+@pytest.fixture()
+def users(session):
+    maria, joao = Usuario(id=uuid.uuid4()), Usuario(id=uuid.uuid4())
+    session.add_all([maria, joao])
+    session.commit()
+    return maria.id, joao.id
+
+
+def _seed(service, user_id, count):
+    base = datetime(2026, 1, 1, tzinfo=UTC)
+    created = []
+    for i in range(count):
+        n = service.create(user_id, f"t{i}", "m")
+        n.created_at = base + timedelta(minutes=i)
+        created.append(n)
+    service.session.commit()
+    return created
+
+
+def test_create_pushes_only_after_commit(service, sender, users):
+    n = service.create(users[0], "Aviso", "Saiu", push_token="tok")
+    assert sender.sent == []
+    service.session.commit()
+    assert sender.sent == [("tok", "Aviso", "Saiu")]
+    assert n.enviada is False and n.data_envio is not None
+
+
+def test_rollback_drops_queued_push(service, sender, users):
+    service.create(users[0], "Aviso", "Saiu", push_token="tok")
+    service.session.rollback()
+    service.session.commit()
+    assert sender.sent == []
+
+
+def test_create_without_token_or_sender_does_not_push(session, sender, users):
+    NotificationService(session, Notificacao, sender).create(users[0], "A", "B")
+    NotificationService(session, Notificacao).create(users[0], "A", "B", push_token="tok")
+    session.commit()
+    assert sender.sent == []
+
+
+def test_list_is_newest_first_paginated_and_owned(service, users):
+    _seed(service, users[0], 3)
+    _seed(service, users[1], 1)
+    assert [n.titulo for n in service.list(users[0])] == ["t2", "t1", "t0"]
+    assert [n.titulo for n in service.list(users[0], limit=1, offset=1)] == ["t1"]
+
+
+def test_list_filters_by_read_state_and_counts_unread(service, users):
+    first, _ = _seed(service, users[0], 2)
+    service.mark_read(users[0], first.id)
+    assert [n.titulo for n in service.list(users[0], read=True)] == ["t0"]
+    assert [n.titulo for n in service.list(users[0], read=False)] == ["t1"]
+    assert service.unread_count(users[0]) == 1
+    assert service.unread_count(users[1]) == 0
+
+
+def test_cannot_touch_someone_elses_notification(service, users):
+    (theirs,) = _seed(service, users[1], 1)
+    with pytest.raises(NotFoundError):
+        service.mark_read(users[0], theirs.id)
+    with pytest.raises(NotFoundError):
+        service.delete(users[0], theirs.id)
+    assert service.unread_count(users[1]) == 1
+
+
+def test_delete_one_and_all(service, users):
+    mine = _seed(service, users[0], 3)
+    _seed(service, users[1], 1)
+    service.delete(users[0], mine[0].id)
+    assert len(service.list(users[0])) == 2
+    assert service.delete_all(users[0]) == 2
+    assert service.list(users[0]) == []
+    assert len(service.list(users[1])) == 1
+
+
+def test_push_data_sends_now_and_never_raises(service, sender):
+    service.push_data("tok", {"lat": "1"}, "loc")
+    assert sender.data == [("tok", {"lat": "1"}, "loc")]
+    sender.send_data = MagicMock(side_effect=RuntimeError("boom"))
+    service.push_data("tok", {}, "loc")
+    service.push_data(None, {}, "loc")
+    sender.send_data.assert_called_once()

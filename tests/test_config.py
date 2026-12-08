@@ -98,3 +98,10 @@ def test_scheduler_settings_from_env(monkeypatch):
     settings = Settings.load()
     assert settings.RUN_SCHEDULER is True
     assert settings.SCHEDULER_JOBSTORE_URL == "sqlite:///jobs.sqlite"
+
+
+def test_push_data_ttl_default_and_env(monkeypatch):
+    monkeypatch.delenv("PUSH_DATA_TTL_SECONDS", raising=False)
+    assert Settings.load().PUSH_DATA_TTL_SECONDS == 30
+    monkeypatch.setenv("PUSH_DATA_TTL_SECONDS", "120")
+    assert Settings.load().PUSH_DATA_TTL_SECONDS == 120
