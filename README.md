@@ -27,8 +27,9 @@ doesn't belong here (§5).
 | `buska_core/firebase.py` | `municipal-backend/app/__init__.py`'s `init_firebase()` | `init_firebase(settings)`. Needs the `firebase` extra |
 | `buska_core/scheduler.py` | `municipal-backend/app/utils/scheduler_setup.py`, `app/scheduler_main.py` | `init_scheduler()` (RUN_SCHEDULER gate, shared SQLAlchemy job store, paused API workers), `with_app_context()`, `run_scheduler_forever()`. Job lists stay in the apps. Needs the `scheduler` extra |
 | `buska_core/responses.py` | `municipal-backend/app/api/helpers.py` | `list_envelope()` |
-| `buska_core/models.py` | `municipal-backend/app/models/*` | Plain-SQLAlchemy declarative mixins (`UserMixin`, `TenantMixin`, `OnibusMixin`, `PontoMixin`, `EnderecoMixin`, `NotificacaoMixin`, `PasswordResetTokenMixin`, `LoginTentativaMixin`, plus `UUIDPkMixin`/`TimestampMixin`). No `db`, tables or migrations: apps keep concrete classes, tenant FK and role/status enums. DDL matches municipal's, except the reset token is stored as a hash |
+| `buska_core/models.py` | `municipal-backend/app/models/*` | Plain-SQLAlchemy declarative mixins (`UserMixin`, `TenantMixin`, `OnibusMixin`, `PontoMixin`, `EnderecoMixin`, `NotificacaoMixin`, `ConviteMixin`, `PasswordResetTokenMixin`, `LoginTentativaMixin`, plus `UUIDPkMixin`/`TimestampMixin`). No `db`, tables or migrations: apps keep concrete classes, tenant FK and role/status enums. DDL matches municipal's, except the reset token is stored as a hash |
 | `buska_core/schemas.py` | `municipal-backend/app/schemas/common.py`, `endereco_schema.py` | `BaseSchema` (drops unknown fields, strips strings recursively except passwords, `None` payload -> `{}`), `EnderecoInputSchema`/`EnderecoResponseSchema` with length checks from the column sizes |
+| `buska_core/invites.py` | `municipal-backend/app/services/convite_service.py`, `app/models/convite.py` | Invite mechanics on `ConviteMixin`: link token + 6-digit PIN stored only as hashes (PIN as HMAC), PIN attempt counter, expiry, row-locked `accept(on_accept=...)`, and `send_pending()`, the outbox job body with send retries. E-mail text (`render`), the accept payload, tenant FK and pre-filled fields stay in the apps; tunables are `INVITE_*` in `Settings` |
 | `buska_core/testing.py` | `municipal-backend/tests/conftest.py` | pytest plugin (`pytest_plugins = ["buska_core.testing"]`, needs the `testing` extra): `AuthenticatedClient`, `Actor`, `QueryCounter`, a `query_counter` fixture (the app must define a `db_engine` fixture returning its SQLAlchemy `Engine`), and `require_test_database(engine, expected_name)` to call before `create_all`/`drop_all`. App/db/tenant/user fixtures and factories stay in the apps |
 
 Extraction sources only ever `municipal-backend`, never `corporate-backend` —
@@ -132,8 +133,8 @@ uv run mypy buska_core
 Step 2 of the migration plan in `ARQUITETURA_REPOSITORIOS.md` §6 — exceptions,
 error handlers, transaction, geo, validation, security, notifications,
 in-app notifications and push, plugin-discovery, OSRM routing, config, model mixins, base schemas, auth mechanics (`auth/`),
-app bootstrap (logging, CORS/health/OpenAPI, Firebase, scheduler, responses) and
-the shared pytest plugin (`testing`) have landed. RBAC/authz and tenancy
+app bootstrap (logging, CORS/health/OpenAPI, Firebase, scheduler, responses),
+invites and the shared pytest plugin (`testing`) have landed. RBAC/authz and tenancy
 (`Organizacao`) are still to come; both need real genericization work rather
 than a straight copy — `authz.py` is currently coupled to municipal-backend's
 `User`/`Gestor` models, and `Organizacao` is a full model with FKs throughout

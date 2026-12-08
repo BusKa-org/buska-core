@@ -100,6 +100,28 @@ def test_scheduler_settings_from_env(monkeypatch):
     assert settings.SCHEDULER_JOBSTORE_URL == "sqlite:///jobs.sqlite"
 
 
+def test_invite_defaults_and_env(monkeypatch):
+    settings = Settings.load()
+    assert (settings.INVITE_TTL_DAYS, settings.INVITE_PIN_MAX_ATTEMPTS) == (7, 5)
+    assert (settings.INVITE_SEND_MAX_ATTEMPTS, settings.INVITE_SEND_BATCH_SIZE) == (3, 50)
+    assert settings.INVITE_LINK_PATH == "/convite/"
+    assert settings.INVITE_PIN_SECRET == settings.JWT_SECRET_KEY
+
+    monkeypatch.setenv("INVITE_TTL_DAYS", "2")
+    monkeypatch.setenv("INVITE_PIN_MAX_ATTEMPTS", "3")
+    monkeypatch.setenv("INVITE_LINK_PATH", "/aceite/")
+    settings = Settings.load()
+    assert settings.INVITE_TTL_DAYS == 2 and settings.INVITE_PIN_MAX_ATTEMPTS == 3
+    assert settings.INVITE_LINK_PATH == "/aceite/"
+
+
+def test_invite_ttl_out_of_range_raises_in_production(monkeypatch):
+    monkeypatch.setenv("FLASK_ENV", "production")
+    monkeypatch.setenv("INVITE_TTL_DAYS", "0")
+    with pytest.raises(ConfigurationError, match="INVITE_TTL_DAYS"):
+        Settings.load()
+
+
 def test_push_data_ttl_default_and_env(monkeypatch):
     monkeypatch.delenv("PUSH_DATA_TTL_SECONDS", raising=False)
     assert Settings.load().PUSH_DATA_TTL_SECONDS == 30

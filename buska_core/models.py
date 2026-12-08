@@ -157,6 +157,32 @@ class PasswordResetTokenMixin:
         return bool(datetime.now(UTC) >= expires_at)
 
 
+PENDENTE = "PENDENTE"  # queued: the send job still has to issue link + PIN and e-mail them
+ENVIADO = "ENVIADO"
+ACEITO = "ACEITO"
+CANCELADO = "CANCELADO"
+EXPIRADO = "EXPIRADO"
+CONVITE_STATUS = (PENDENTE, ENVIADO, ACEITO, CANCELADO, EXPIRADO)
+
+
+class ConviteMixin(UUIDPkMixin, TimestampMixin):
+    """Invite mechanics only; the tenant FK, pre-filled fields and accept payload stay in the app.
+
+    Token and PIN exist only as hashes (see buska_core.invites).
+    """
+
+    nome = Column(String(100), nullable=False)
+    email = Column(String(120), nullable=False)
+    status = Column(String(20), nullable=False, default=PENDENTE)
+    token_hash = Column(String(64), unique=True)
+    pin_hash = Column(String(64))
+    expira_em = Column(DateTime(timezone=True))
+    pin_tentativas = Column(Integer, nullable=False, default=0)
+    envio_tentativas = Column(Integer, nullable=False, default=0)
+    enviado_em = Column(DateTime(timezone=True))
+    aceito_em = Column(DateTime(timezone=True))
+
+
 class LoginTentativaMixin:
     # Lower-cased e-mail, also for e-mails that don't exist so responses look the same.
     chave = Column(String(160), primary_key=True)

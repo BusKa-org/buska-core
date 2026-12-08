@@ -68,6 +68,20 @@ class Settings:
             f"{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         )
 
+        self.INVITE_TTL_DAYS = self._get_int("INVITE_TTL_DAYS", default=7, min_val=1, max_val=90)
+        self.INVITE_PIN_MAX_ATTEMPTS = self._get_int(
+            "INVITE_PIN_MAX_ATTEMPTS", default=5, min_val=1, max_val=20
+        )
+        self.INVITE_SEND_MAX_ATTEMPTS = self._get_int(
+            "INVITE_SEND_MAX_ATTEMPTS", default=3, min_val=1, max_val=20
+        )
+        self.INVITE_SEND_BATCH_SIZE = self._get_int(
+            "INVITE_SEND_BATCH_SIZE", default=50, min_val=1, max_val=1000
+        )
+        self.INVITE_LINK_PATH = os.getenv("INVITE_LINK_PATH", "/convite/")
+        # Own key so rotating the JWT secret doesn't break PINs already sent.
+        self.INVITE_PIN_SECRET = os.getenv("INVITE_PIN_SECRET") or self.JWT_SECRET_KEY
+
         self.FIREBASE_CREDENTIALS_FILE = os.getenv(
             "FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json"
         )

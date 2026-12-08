@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- `invites.py`: invite token + PIN (hash-only, PIN as HMAC), PIN attempt counter, expiry,
+  `accept()` with an `on_accept` callback, and `send_pending()` outbox job with send retries;
+  `ConviteMixin` and status constants in `models.py`
+- `Settings`: `INVITE_TTL_DAYS`, `INVITE_PIN_MAX_ATTEMPTS`, `INVITE_SEND_MAX_ATTEMPTS`,
+  `INVITE_SEND_BATCH_SIZE`, `INVITE_LINK_PATH`, `INVITE_PIN_SECRET` (all with defaults;
+  the PIN secret falls back to `JWT_SECRET_KEY`)
 - `notifications.py`: `NotificationService`, in-app notification CRUD on a
   `NotificacaoMixin` model with optional push
 - `push.py`: pluggable `PushSender`, `FcmPushSender` (notification and data-only),
