@@ -71,6 +71,10 @@ class Settings:
         self.FIREBASE_CREDENTIALS_FILE = os.getenv(
             "FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json"
         )
+        # FCM drops a data-only push not delivered within this window (its max is 28 days).
+        self.PUSH_DATA_TTL_SECONDS = self._get_int(
+            "PUSH_DATA_TTL_SECONDS", default=30, min_val=0, max_val=2_419_200
+        )
         self.RUN_SCHEDULER = os.getenv("RUN_SCHEDULER", "").lower() in ("1", "true", "yes", "on")
         self.SCHEDULER_JOBSTORE_URL = (
             os.getenv("SCHEDULER_JOBSTORE_URL") or self.SQLALCHEMY_DATABASE_URI
