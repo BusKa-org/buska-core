@@ -120,3 +120,10 @@ def test_invite_ttl_out_of_range_raises_in_production(monkeypatch):
     monkeypatch.setenv("INVITE_TTL_DAYS", "0")
     with pytest.raises(ConfigurationError, match="INVITE_TTL_DAYS"):
         Settings.load()
+
+
+def test_push_data_ttl_default_and_env(monkeypatch):
+    monkeypatch.delenv("PUSH_DATA_TTL_SECONDS", raising=False)
+    assert Settings.load().PUSH_DATA_TTL_SECONDS == 30
+    monkeypatch.setenv("PUSH_DATA_TTL_SECONDS", "120")
+    assert Settings.load().PUSH_DATA_TTL_SECONDS == 120
