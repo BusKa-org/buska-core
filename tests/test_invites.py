@@ -11,7 +11,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session
 
 from buska_core.config import Settings
-from buska_core.exceptions import NotFoundError, RateLimitError, ValidationError
+from buska_core.exceptions import ConflictError, NotFoundError, RateLimitError, ValidationError
 from buska_core.invites import (
     InviteEmail,
     accept,
@@ -22,7 +22,7 @@ from buska_core.invites import (
     send_pending,
     verify_pin,
 )
-from buska_core.models import ACEITO, ENVIADO, EXPIRADO, PENDENTE, ConviteMixin
+from buska_core.models import ACEITO, CANCELADO, ENVIADO, EXPIRADO, PENDENTE, ConviteMixin
 
 
 class Base(DeclarativeBase):
@@ -201,6 +201,26 @@ def test_accept_runs_callback_once_and_closes_the_invite(session, settings, app_
     assert invite.status == ACEITO and invite.aceito_em is not None and invite.pin_hash is None
     with pytest.raises(NotFoundError):
         accept(session, Convite, token=token, pin=pin, settings=settings, on_accept=lambda i: 1)
+    with pytest.raises(ConflictError):
+        requeue(invite)
+
+
+def test_send_returning_false_is_a_failed_send(session, settings, app_ctx):
+    invite = _queued(session)
+    assert (
+        send_pending(session, Convite, render=render, settings=settings, send=lambda *a: False) == 0
+    )
+    assert invite.status == PENDENTE and invite.envio_tentativas == 1
+
+
+def test_root_link_path_has_no_double_slash(session, settings, app_ctx):
+    settings.INVITE_LINK_PATH = "/"
+    _queued(session)
+    mailed: list = []
+    send_pending(
+        session, Convite, render=render, settings=settings, send=lambda *a: mailed.append(a)
+    )
+    assert "https://app.example.com/" in mailed[0][2] and "com//" not in mailed[0][2]
 
 
 def test_accept_callback_error_commits_nothing(session, settings, app_ctx):
@@ -273,3 +293,54 @@ def test_concurrent_accepts_are_serialized_by_row_lock_on_postgres(pg_engine, se
     holder.close()
     t.join(timeout=10)
     assert outcome == ["404"]
+
+
+def test_cancelled_invite_is_not_requeued_or_sent(session, settings, app_ctx):
+    invite = _queued(session, status=CANCELADO)
+    with pytest.raises(ConflictError):
+        requeue(invite)
+    assert send_pending(session, Convite, render=render, settings=settings) == 0
+
+
+def test_render_error_counts_as_failed_send(session, settings, app_ctx):
+    invite = _queued(session)
+
+    def broken(*_):
+        raise KeyError("template")
+
+    assert send_pending(session, Convite, render=broken, settings=settings, send=print) == 0
+    assert invite.envio_tentativas == 1 and invite.token_hash is None
+
+
+def test_pin_survives_jwt_secret_rotation_with_own_secret(session, settings, app_ctx):
+    settings.INVITE_PIN_SECRET = "invite-pin-secret"
+    invite = _queued(session)
+    token, pin = _send(session, settings, invite)
+    settings.JWT_SECRET_KEY = "rotated-jwt-secret"
+    assert verify_pin(session, Convite, token, pin, settings) is invite
+
+
+def test_invite_cancelled_mid_batch_is_not_sent_on_postgres(pg_engine, settings, app_ctx):
+    with Session(pg_engine) as setup:
+        _queued(setup, email="a@example.com")
+        b_id = _queued(setup, email="b@example.com").id
+
+    mailed: list = []
+
+    def cancel_b_while_rendering(invite, link, pin):
+        if invite.id != b_id:
+            with Session(pg_engine) as manager:
+                manager.get(Convite, b_id).status = CANCELADO
+                manager.commit()
+        return render(invite, link, pin)
+
+    with Session(pg_engine) as s:
+        sent = send_pending(
+            s,
+            Convite,
+            render=cancel_b_while_rendering,
+            settings=settings,
+            send=lambda to, *e: mailed.append(to),
+        )
+        assert sent == 1 and mailed == ["a@example.com"]
+        assert s.get(Convite, b_id).status == CANCELADO

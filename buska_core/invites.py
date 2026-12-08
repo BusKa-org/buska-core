@@ -2,6 +2,9 @@
 
 The app keeps the model (``ConviteMixin`` plus its tenant FK and pre-filled fields), the e-mail
 text (``render``) and what accepting creates (``on_accept``).
+
+These functions commit or roll back the session they get (to take and release row locks),
+so call them with no unrelated changes pending.
 """
 
 import hashlib
@@ -19,8 +22,8 @@ from sqlalchemy.orm import Session
 from buska_core.auth.models import as_utc, utcnow
 from buska_core.auth.reset import hash_reset_token as hash_token
 from buska_core.config import Settings
-from buska_core.exceptions import NotFoundError, RateLimitError, ValidationError
-from buska_core.models import ACEITO, ENVIADO, EXPIRADO, PENDENTE
+from buska_core.exceptions import ConflictError, NotFoundError, RateLimitError, ValidationError
+from buska_core.models import ACEITO, CANCELADO, ENVIADO, EXPIRADO, PENDENTE
 from buska_core.notifications import mail_configured, send_email
 from buska_core.transaction import transactional
 
@@ -51,7 +54,7 @@ def issue_credentials(invite: Any, settings: Settings) -> tuple[str, str]:
     token = secrets.token_urlsafe(32)
     pin = f"{secrets.randbelow(1_000_000):06d}"
     invite.token_hash = hash_token(token)
-    invite.pin_hash = hash_pin(settings.JWT_SECRET_KEY, token, pin)
+    invite.pin_hash = hash_pin(settings.INVITE_PIN_SECRET, token, pin)
     invite.pin_tentativas = 0
     invite.expira_em = utcnow() + timedelta(days=settings.INVITE_TTL_DAYS)
     return token, pin
@@ -65,6 +68,8 @@ def _clear_credentials(invite: Any) -> None:
 
 def requeue(invite: Any) -> None:
     """Put the invite back in the send queue (resend/renew). The old link and PIN stop working."""
+    if invite.status in (ACEITO, CANCELADO):
+        raise ConflictError("Este convite já foi aceito ou cancelado")
     invite.status = PENDENTE
     _clear_credentials(invite)
     invite.pin_tentativas = 0
@@ -109,7 +114,7 @@ def check_pin(session: Session, invite: Any, token: str, pin: str, settings: Set
     if invite.pin_tentativas >= settings.INVITE_PIN_MAX_ATTEMPTS:
         session.rollback()
         raise RateLimitError(MSG_PIN_LOCKED)
-    if hmac.compare_digest(invite.pin_hash or "", hash_pin(settings.JWT_SECRET_KEY, token, pin)):
+    if hmac.compare_digest(invite.pin_hash or "", hash_pin(settings.INVITE_PIN_SECRET, token, pin)):
         return
 
     m: Any = type(invite)
@@ -147,7 +152,8 @@ def accept[T](
     """Verify link and PIN, then run ``on_accept(invite)`` and mark the invite ACEITO, in one commit.
 
     ``on_accept`` creates what accepting means for the app (an account, a membership...) and
-    returns it; raising aborts with nothing committed and the invite still usable.
+    returns it; raising aborts with nothing committed and the invite still usable. It must not
+    commit itself: that would release the row lock before the invite is marked ACEITO.
     """
     invite = verify_pin(session, model, token, pin, settings)
     with transactional(session):
@@ -191,16 +197,25 @@ def send_pending(
     ).all()
 
     sent = 0
+    path = settings.INVITE_LINK_PATH.strip("/")
+    prefix = f"{base_url}/{path}" if path else base_url
     for invite in pending:
+        # It may have been cancelled or accepted since the batch query: lock and recheck.
+        session.refresh(invite, with_for_update=True)
+        if invite.status != PENDENTE:
+            session.rollback()
+            continue
         token, pin = issue_credentials(invite, settings)
-        link = f"{base_url}/{settings.INVITE_LINK_PATH.strip('/')}/{token}"
+        link = f"{prefix}/{token}"
         if configured:
             try:
-                send(invite.email, *render(invite, link, pin))
+                if send(invite.email, *render(invite, link, pin)) is False:
+                    raise RuntimeError("send returned False")
             except Exception as e:
-                invite.envio_tentativas += 1
-                _clear_credentials(invite)
-                session.commit()
+                # Rollback drops the unsaved credentials, also if render broke the session.
+                session.rollback()
+                with transactional(session):
+                    invite.envio_tentativas += 1
                 # No traceback: SMTP errors can carry the recipient address.
                 logger.error("Failed to send invite %s: %s", invite.id, type(e).__name__)
                 continue
@@ -209,8 +224,13 @@ def send_pending(
                 "Development without mail: invite %s link %s PIN %s", invite.id, link, pin
             )
 
-        invite.status = ENVIADO
-        invite.enviado_em = utcnow()
-        session.commit()
+        try:
+            with transactional(session):
+                invite.status = ENVIADO
+                invite.enviado_em = utcnow()
+        except Exception as e:
+            # The mailed link won't work, but the invite stays queued: next run mails a fresh one.
+            logger.error("Sent invite %s but could not save it: %s", invite.id, type(e).__name__)
+            continue
         sent += 1
     return sent
