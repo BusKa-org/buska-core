@@ -57,6 +57,11 @@ def test_settings_defaults(monkeypatch):
     assert s.OSRM_TIMEOUT_SECONDS == 10
 
 
+def test_non_http_base_url_is_a_config_error(monkeypatch):
+    monkeypatch.setenv("OSRM_BASE_URL", "router.project-osrm.org")
+    assert "OSRM_BASE_URL must start with http:// or https://" in Settings()._errors
+
+
 def test_route_returns_lat_lng_polyline_distance_and_duration(client, monkeypatch):
     calls = _fake_urlopen(monkeypatch, ROUTE)
     result = client.get_route(-7.11, -34.88, -7.12, -34.86)
@@ -79,9 +84,9 @@ def test_route_returns_lat_lng_polyline_distance_and_duration(client, monkeypatc
 
 def test_invalid_coordinates_make_no_call(client, monkeypatch):
     calls = _fake_urlopen(monkeypatch, ROUTE)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match=r"lat=91.*\(origem\)"):
         client.get_route(91, 0, 0, 0)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match=r"\(destino\)"):
         client.get_route(0, 0, 0, float("nan"))
     assert calls == []
 

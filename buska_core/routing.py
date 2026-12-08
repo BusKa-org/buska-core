@@ -8,7 +8,7 @@ import urllib.request
 from typing import Any
 
 from buska_core.config import Settings
-from buska_core.exceptions import AppError
+from buska_core.exceptions import AppError, ValidationError
 from buska_core.validation import validate_coordinates
 
 logger = logging.getLogger(__name__)
@@ -33,8 +33,14 @@ class OsrmClient:
         Raises ValidationError (bad coordinates), AppError 404 (no route), 502 (unexpected
         OSRM response) or 503 (OSRM unreachable or timed out).
         """
-        validate_coordinates(origin_lat, origin_lng)
-        validate_coordinates(dest_lat, dest_lng)
+        for point, lat, lng in (
+            ("origem", origin_lat, origin_lng),
+            ("destino", dest_lat, dest_lng),
+        ):
+            try:
+                validate_coordinates(lat, lng)
+            except ValidationError as exc:
+                raise ValidationError(f"{exc.message} ({point})")
         url = (
             f"{self.base_url}/{origin_lng},{origin_lat};{dest_lng},{dest_lat}"
             "?overview=full&geometries=geojson"
