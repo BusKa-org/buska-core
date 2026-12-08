@@ -1,3 +1,4 @@
+import http.client
 import io
 import json
 import urllib.error
@@ -97,6 +98,8 @@ def test_invalid_coordinates_make_no_call(client, monkeypatch):
         (TimeoutError("read"), 503, "ROUTING_TIMEOUT"),
         (urllib.error.URLError(TimeoutError("connect")), 503, "ROUTING_TIMEOUT"),
         (urllib.error.URLError(ConnectionRefusedError()), 503, "ROUTING_UNAVAILABLE"),
+        (http.client.RemoteDisconnected("closed"), 503, "ROUTING_UNAVAILABLE"),
+        (http.client.IncompleteRead(b""), 503, "ROUTING_UNAVAILABLE"),
     ],
 )
 def test_osrm_failures_are_mapped(client, monkeypatch, result, status, code):

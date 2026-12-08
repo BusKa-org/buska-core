@@ -1,5 +1,6 @@
 """OSRM driving-route proxy, so clients never call the routing server directly."""
 
+import http.client
 import json
 import logging
 import urllib.error
@@ -47,14 +48,16 @@ class OsrmClient:
                 raise _no_route()
             logger.warning("OSRM returned HTTP %s", exc.code)
             raise AppError("Serviço de roteamento retornou erro inesperado", 502, "ROUTING_ERROR")
-        except (TimeoutError, urllib.error.URLError) as exc:
-            # Connect timeouts arrive wrapped in URLError, read timeouts bare.
-            if isinstance(exc, TimeoutError) or isinstance(exc.reason, TimeoutError):
+        except (OSError, http.client.HTTPException) as exc:
+            # Connect errors arrive wrapped in URLError; read timeouts and drops
+            # (RemoteDisconnected, IncompleteRead) arrive bare.
+            reason = getattr(exc, "reason", exc)
+            if isinstance(reason, TimeoutError):
                 logger.warning("OSRM request timed out")
                 raise AppError(
                     "Serviço de roteamento indisponível (timeout)", 503, "ROUTING_TIMEOUT"
                 )
-            logger.warning("OSRM connection error: %s", exc.reason)
+            logger.warning("OSRM connection error: %r", reason)
             raise AppError("Serviço de roteamento indisponível", 503, "ROUTING_UNAVAILABLE")
         except ValueError:
             logger.warning("OSRM returned invalid JSON")
