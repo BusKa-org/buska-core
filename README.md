@@ -14,6 +14,7 @@ doesn't belong here (§5).
 | `buska_core/error_handlers.py` | `municipal-backend/app/core/error_handlers.py` | `register_error_handlers()` and `register_jwt_handlers()` — a consistent HTTP error contract for any Flask app built on this package. 5xx bodies never echo the error text; `internal_error_message`/`payload_hook` customize the output. `register_jwt_handlers(is_revoked=...)` plus `issued_before_password_change()` revoke tokens older than a password change |
 | `buska_core/transaction.py` | `municipal-backend/app/core/transaction.py` | `transactional(session)` — commit/rollback context manager. Takes a `Session` explicitly instead of importing a project's global `db`, so this package doesn't need to own or assume any app's SQLAlchemy instance |
 | `buska_core/geo.py` | `municipal-backend/app/utils/geo_utils.py` | `haversine_distance_meters()`, `path_length_meters()` |
+| `buska_core/routing.py` | `municipal-backend/app/services/routing_service.py` | `OsrmClient(settings).get_route()` — OSRM driving-route proxy returning a lat/lng polyline, distance and duration; failures mapped to `AppError` 404/502/503. Base URL, User-Agent and timeout from `Settings` (`OSRM_*`). Override `build_result()` for a different shape |
 | `buska_core/validation.py` | `municipal-backend/app/utils/validators.py` | `validate_uuid()`, `validate_email()`, `validate_password()`, `validate_cpf()`, `validate_coordinates()` (the last from `routing_service`) |
 | `buska_core/security.py` | `municipal-backend/app/utils/security.py` | `setup_security_headers()`, `check_production_security()` — CSP defaults to `'self'` only now; the original's CDN/map-tile allowances and `'unsafe-inline'`/`'unsafe-eval'` are opt-in params instead of unconditional. Also now actually applies `SESSION_COOKIE_SECURE`/`HTTPONLY`/`SAMESITE`, which the original declared but never set |
 | `buska_core/notifications.py` | `municipal-backend/app/utils/email_sender.py`, `app/services/notificacao_service.py` | `send_email()`, `mail_configured()` — SMTP timeout (`MAIL_TIMEOUT_SECONDS`), generic `inline_images`; logs only subject/outcome, never recipient or credentials. `NotificationService(session, model, sender)` — inbox CRUD on a `NotificacaoMixin` model (create, paginated list with read filter, unread count, mark read, delete one/all; another user's notification is a 404) plus push; audience fan-out stays in the apps |
@@ -130,7 +131,7 @@ uv run mypy buska_core
 
 Step 2 of the migration plan in `ARQUITETURA_REPOSITORIOS.md` §6 — exceptions,
 error handlers, transaction, geo, validation, security, notifications,
-in-app notifications and push, plugin-discovery, config, model mixins, base schemas, auth mechanics (`auth/`),
+in-app notifications and push, plugin-discovery, OSRM routing, config, model mixins, base schemas, auth mechanics (`auth/`),
 app bootstrap (logging, CORS/health/OpenAPI, Firebase, scheduler, responses) and
 the shared pytest plugin (`testing`) have landed. RBAC/authz and tenancy
 (`Organizacao`) are still to come; both need real genericization work rather

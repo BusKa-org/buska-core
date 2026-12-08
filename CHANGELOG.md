@@ -10,6 +10,9 @@ All notable changes to this project will be documented in this file.
 - `push.py`: pluggable `PushSender`, `FcmPushSender` (notification and data-only),
   and `push_after_commit()` so pushes go out only after the DB commit
 - `Settings.PUSH_DATA_TTL_SECONDS` (default 30)
+- `routing.py`: `OsrmClient` OSRM driving-route proxy (polyline, distance, duration; errors
+  mapped to 404/502/503); OSRM `NoRoute`/`NoSegment` answers map to 404
+- `Settings`: `OSRM_BASE_URL`, `OSRM_USER_AGENT`, `OSRM_TIMEOUT_SECONDS` (all with defaults)
 
 ## [0.3.0] - 2026-12-05
 
