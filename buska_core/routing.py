@@ -70,7 +70,7 @@ class OsrmClient:
 
     def build_result(self, route: dict[str, Any]) -> dict[str, Any]:
         # GeoJSON is [lng, lat].
-        coords = route.get("geometry", {}).get("coordinates", [])
+        coords = (route.get("geometry") or {}).get("coordinates") or []
         return {
             "coordinates": [{"latitude": lat, "longitude": lng} for lng, lat in coords],
             "distance_meters": route.get("distance"),

@@ -109,6 +109,11 @@ def test_osrm_failures_are_mapped(client, monkeypatch, result, status, code):
     assert (exc_info.value.status_code, exc_info.value.code) == (status, code)
 
 
+def test_null_geometry_gives_empty_polyline(client, monkeypatch):
+    _fake_urlopen(monkeypatch, {"routes": [{"geometry": None, "distance": 1, "duration": 2}]})
+    assert client.get_route(-7.11, -34.88, -7.12, -34.86)["coordinates"] == []
+
+
 def test_subclass_can_reshape_result(client, monkeypatch):
     class Custom(OsrmClient):
         def build_result(self, route):
