@@ -80,6 +80,8 @@ class Settings:
         self.OSRM_BASE_URL = os.getenv(
             "OSRM_BASE_URL", "https://router.project-osrm.org/route/v1/driving"
         ).rstrip("/")
+        if not re.match(r"^https?://", self.OSRM_BASE_URL):
+            self._errors.append("OSRM_BASE_URL must start with http:// or https://")
         # OSM's usage policy requires an identifying User-Agent.
         self.OSRM_USER_AGENT = os.getenv(
             "OSRM_USER_AGENT", "BusKa/1.0 (+https://github.com/BusKa-org)"
