@@ -9,7 +9,8 @@ All notable changes to this project will be documented in this file.
   `accept()` with an `on_accept` callback, and `send_pending()` outbox job with send retries;
   `ConviteMixin` and status constants in `models.py`
 - `Settings`: `INVITE_TTL_DAYS`, `INVITE_PIN_MAX_ATTEMPTS`, `INVITE_SEND_MAX_ATTEMPTS`,
-  `INVITE_SEND_BATCH_SIZE`, `INVITE_LINK_PATH` (all with defaults)
+  `INVITE_SEND_BATCH_SIZE`, `INVITE_LINK_PATH`, `INVITE_PIN_SECRET` (all with defaults;
+  the PIN secret falls back to `JWT_SECRET_KEY`)
 
 ## [0.3.0] - 2026-12-05
 

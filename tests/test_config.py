@@ -105,6 +105,7 @@ def test_invite_defaults_and_env(monkeypatch):
     assert (settings.INVITE_TTL_DAYS, settings.INVITE_PIN_MAX_ATTEMPTS) == (7, 5)
     assert (settings.INVITE_SEND_MAX_ATTEMPTS, settings.INVITE_SEND_BATCH_SIZE) == (3, 50)
     assert settings.INVITE_LINK_PATH == "/convite/"
+    assert settings.INVITE_PIN_SECRET == settings.JWT_SECRET_KEY
 
     monkeypatch.setenv("INVITE_TTL_DAYS", "2")
     monkeypatch.setenv("INVITE_PIN_MAX_ATTEMPTS", "3")
