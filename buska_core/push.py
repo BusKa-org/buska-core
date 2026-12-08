@@ -73,13 +73,29 @@ def send_safely(send: Callable[[], Any]) -> None:
 
 def push_after_commit(session: Session, send: Callable[[], Any]) -> None:
     """Queue ``send`` to run once ``session`` commits; dropped if it rolls back instead."""
-    session.info.setdefault(_PENDING_KEY, []).append(send)
+    tx = session.get_nested_transaction() or session.get_transaction()
+    session.info.setdefault(_PENDING_KEY, []).append((tx, send))
 
 
 @event.listens_for(Session, "after_commit")
 def _send_pending(session: Session) -> None:
-    for send in session.info.pop(_PENDING_KEY, []):
+    for _, send in session.info.pop(_PENDING_KEY, []):
         send_safely(send)
+
+
+def _within(tx: SessionTransaction | None, ended: SessionTransaction) -> bool:
+    while tx is not None:
+        if tx is ended:
+            return True
+        tx = tx.parent
+    return False
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _drop_rolled_back(session: Session, previous_transaction: SessionTransaction) -> None:
+    # A rolled-back savepoint drops only the pushes queued inside it.
+    if pending := session.info.get(_PENDING_KEY):
+        session.info[_PENDING_KEY] = [p for p in pending if not _within(p[0], previous_transaction)]
 
 
 @event.listens_for(Session, "after_transaction_end")

@@ -39,6 +39,16 @@ def test_savepoint_rollback_keeps_outer_push(session):
     send.assert_called_once()
 
 
+def test_savepoint_rollback_drops_push_queued_inside_it(session):
+    send = MagicMock()
+    session.connection()
+    savepoint = session.begin_nested()
+    push_after_commit(session, send)
+    savepoint.rollback()
+    session.commit()
+    send.assert_not_called()
+
+
 def test_failing_push_does_not_break_commit_nor_log_token(session, caplog):
     push_after_commit(session, MagicMock(side_effect=RuntimeError("token=secret-tok")))
     session.commit()
