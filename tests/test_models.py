@@ -30,6 +30,7 @@ from sqlalchemy.orm import DeclarativeBase, configure_mappers
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from buska_core.models import (
+    ConviteMixin,
     EnderecoMixin,
     LoginTentativaMixin,
     NotificacaoMixin,
@@ -177,6 +178,23 @@ MUNICIPAL = {
         Column("token_hash", String(64), unique=True, nullable=False),
         Column("expires_at", DateTime(timezone=True), nullable=False),
     ),
+    "convite": Table(
+        "convite",
+        ref,
+        _pk(),
+        Column("nome", String(100), nullable=False),
+        Column("email", String(120), nullable=False),
+        Column("status", String(20), nullable=False, default="PENDENTE"),
+        Column("token_hash", String(64), unique=True),
+        Column("pin_hash", String(64)),
+        Column("expira_em", DateTime(timezone=True)),
+        Column("pin_tentativas", Integer, nullable=False, default=0),
+        Column("envio_tentativas", Integer, nullable=False, default=0),
+        Column("enviado_em", DateTime(timezone=True)),
+        Column("aceito_em", DateTime(timezone=True)),
+        _created(),
+        _updated(),
+    ),
     "login_tentativa": Table(
         "login_tentativa",
         ref,
@@ -239,6 +257,10 @@ class PasswordResetToken(PasswordResetTokenMixin, Base):
     __tablename__ = "password_reset_token"
 
 
+class Convite(ConviteMixin, Base):
+    __tablename__ = "convite"
+
+
 class LoginTentativa(LoginTentativaMixin, Base):
     __tablename__ = "login_tentativa"
 
@@ -251,6 +273,7 @@ CORE = {
     "endereco": Endereco,
     "notificacoes": Notificacao,
     "password_reset_token": PasswordResetToken,
+    "convite": Convite,
     "login_tentativa": LoginTentativa,
 }
 
