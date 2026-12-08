@@ -76,6 +76,20 @@ class Settings:
             os.getenv("SCHEDULER_JOBSTORE_URL") or self.SQLALCHEMY_DATABASE_URI
         )
 
+        # The public demo server is rate-limited: point this at a self-hosted/stub OSRM for load tests.
+        self.OSRM_BASE_URL = os.getenv(
+            "OSRM_BASE_URL", "https://router.project-osrm.org/route/v1/driving"
+        ).rstrip("/")
+        if not re.match(r"^https?://", self.OSRM_BASE_URL):
+            self._errors.append("OSRM_BASE_URL must start with http:// or https://")
+        # OSM's usage policy requires an identifying User-Agent.
+        self.OSRM_USER_AGENT = os.getenv(
+            "OSRM_USER_AGENT", "BusKa/1.0 (+https://github.com/BusKa-org)"
+        )
+        self.OSRM_TIMEOUT_SECONDS = self._get_int(
+            "OSRM_TIMEOUT_SECONDS", default=10, min_val=1, max_val=120
+        )
+
     def _get_required(self, key: str, default: str | None = None) -> str:
         """Get a required string value."""
         value = os.getenv(key, default if self.DEBUG else None)
