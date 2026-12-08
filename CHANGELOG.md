@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `invites.py`: invite token + PIN (hash-only, PIN as HMAC), PIN attempt counter, expiry,
+  `accept()` with an `on_accept` callback, and `send_pending()` outbox job with send retries;
+  `ConviteMixin` and status constants in `models.py`
+- `Settings`: `INVITE_TTL_DAYS`, `INVITE_PIN_MAX_ATTEMPTS`, `INVITE_SEND_MAX_ATTEMPTS`,
+  `INVITE_SEND_BATCH_SIZE`, `INVITE_LINK_PATH` (all with defaults)
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
