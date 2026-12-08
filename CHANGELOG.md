@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `notifications.py`: `NotificationService`, in-app notification CRUD on a
+  `NotificacaoMixin` model with optional push
+- `push.py`: pluggable `PushSender`, `FcmPushSender` (notification and data-only),
+  and `push_after_commit()` so pushes go out only after the DB commit
+- `Settings.PUSH_DATA_TTL_SECONDS` (default 30)
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

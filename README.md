@@ -16,7 +16,8 @@ doesn't belong here (§5).
 | `buska_core/geo.py` | `municipal-backend/app/utils/geo_utils.py` | `haversine_distance_meters()`, `path_length_meters()` |
 | `buska_core/validation.py` | `municipal-backend/app/utils/validators.py` | `validate_uuid()`, `validate_email()`, `validate_password()`, `validate_cpf()`, `validate_coordinates()` (the last from `routing_service`) |
 | `buska_core/security.py` | `municipal-backend/app/utils/security.py` | `setup_security_headers()`, `check_production_security()` — CSP defaults to `'self'` only now; the original's CDN/map-tile allowances and `'unsafe-inline'`/`'unsafe-eval'` are opt-in params instead of unconditional. Also now actually applies `SESSION_COOKIE_SECURE`/`HTTPONLY`/`SAMESITE`, which the original declared but never set |
-| `buska_core/notifications.py` | `municipal-backend/app/utils/email_sender.py` | `send_email()`, `mail_configured()` — SMTP timeout (`MAIL_TIMEOUT_SECONDS`), generic `inline_images`; logs only subject/outcome, never recipient or credentials |
+| `buska_core/notifications.py` | `municipal-backend/app/utils/email_sender.py`, `app/services/notificacao_service.py` | `send_email()`, `mail_configured()` — SMTP timeout (`MAIL_TIMEOUT_SECONDS`), generic `inline_images`; logs only subject/outcome, never recipient or credentials. `NotificationService(session, model, sender)` — inbox CRUD on a `NotificacaoMixin` model (create, paginated list with read filter, unread count, mark read, delete one/all; another user's notification is a 404) plus push; audience fan-out stays in the apps |
+| `buska_core/push.py` | `municipal-backend/app/services/notificacao_service.py` | `PushSender` protocol, `FcmPushSender` (notification and data-only pushes, data TTL from `PUSH_DATA_TTL_SECONDS`; needs the `firebase` extra), `push_after_commit()` — pushes go out only after the session commits and are dropped on rollback (municipal pushed before commit). A push failure never raises and logs only the error type |
 | `buska_core/plugins.py` | `corporate-backend/app/__init__.py`'s `_discover_plugins()` | `discover_plugins(group)` — `group` has no default; "mebuska" isn't a settled product name |
 | `buska_core/auth/` | `municipal-backend/app/utils/senha_segura.py`, `app/services/login_guard.py`, `app/services/auth_service.py` | `hash_password`/`verify_password`, NIST new-password rules with HIBP lookup, per-e-mail login lockout (Postgres upsert), single-use hashed reset tokens consumed under a row lock, change-password with N-strikes lock, generic `login()` with `pre_login_checks`/`claims` hooks. Models are Protocols (`AuthUser`, `LoginAttempt`, `PasswordResetToken`); tunables in `AuthSettings` |
 | `buska_core/config.py` | `app/core/config.py` (byte-for-byte identical in both backends) | `Settings` — env-driven DB/JWT/mail/CORS/Firebase config with fail-fast validation in production. Designed for subclassing: construct via `Settings.load()` (or a subclass's), not `Settings()` directly, so validation covers subclass fields too |
@@ -129,7 +130,7 @@ uv run mypy buska_core
 
 Step 2 of the migration plan in `ARQUITETURA_REPOSITORIOS.md` §6 — exceptions,
 error handlers, transaction, geo, validation, security, notifications,
-plugin-discovery, config, model mixins, base schemas, auth mechanics (`auth/`),
+in-app notifications and push, plugin-discovery, config, model mixins, base schemas, auth mechanics (`auth/`),
 app bootstrap (logging, CORS/health/OpenAPI, Firebase, scheduler, responses) and
 the shared pytest plugin (`testing`) have landed. RBAC/authz and tenancy
 (`Organizacao`) are still to come; both need real genericization work rather
