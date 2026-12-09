@@ -1,5 +1,5 @@
 # Pre-commit hooks for code quality — mirrors municipal-backend / corporate-backend
-# Install: uv run pre-commit install  (sets up the pre-commit, commit-msg and pre-push hooks;
+# Install: uv sync --extra dev && uv run pre-commit install  (sets up the pre-commit, commit-msg and pre-push hooks;
 #   existing clones must re-run it to get the pre-push hook)
 # Fast checks run at commit; pytest runs once at push (and in CI), on the working tree.
 # Run manually: uv run pre-commit run --all-files  (+ --hook-stage pre-push for pytest)
@@ -46,14 +46,15 @@ repos:
       # Project venv, not mirrors-mypy: its isolated env lacks our deps, so imports turn into Any
       - id: mypy
         name: mypy
-        entry: uv run mypy buska_core
+        entry: uv run --extra dev mypy buska_core
         language: system
+        files: ^buska_core/
         types: [python]
         pass_filenames: false
         stages: [pre-commit]
       - id: pytest
         name: pytest
-        entry: bash -c "uv run pytest -q"
+        entry: bash -c "uv run --extra dev pytest -q"
         language: system
         pass_filenames: false
         always_run: true
