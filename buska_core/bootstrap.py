@@ -70,7 +70,12 @@ def configure_base(
     # If Redis goes down, each worker counts in memory (logged) until it answers again.
     app.config["RATELIMIT_IN_MEMORY_FALLBACK_ENABLED"] = True
     app.config["RATELIMIT_SWALLOW_ERRORS"] = True
-    app.config["RATELIMIT_STORAGE_OPTIONS"] = {"socket_connect_timeout": 1, "socket_timeout": 1}
+    if "redis" in settings.RATELIMIT_STORAGE_URI.split("://", 1)[0]:
+        # redis-py kwargs: memcached/mongodb clients reject them.
+        app.config["RATELIMIT_STORAGE_OPTIONS"] = {
+            "socket_connect_timeout": 1,
+            "socket_timeout": 1,
+        }
 
 
 def init_cors(

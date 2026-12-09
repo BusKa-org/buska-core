@@ -36,6 +36,16 @@ def test_configure_base_headers_only_by_default(settings):
     assert app.config["RATELIMIT_HEADERS_ENABLED"] is True
 
 
+def test_redis_socket_timeouts_only_for_redis_storage(settings):
+    app = Flask(__name__)
+    configure_base(app, settings)
+    assert "RATELIMIT_STORAGE_OPTIONS" not in app.config  # memory:// by default
+
+    settings.RATELIMIT_STORAGE_URI = "redis://localhost:6379/0"
+    configure_base(app, settings)
+    assert app.config["RATELIMIT_STORAGE_OPTIONS"]["socket_timeout"] == 1
+
+
 def test_configure_base_cookie_mode(settings):
     app = Flask(__name__)
     configure_base(app, settings, jwt_cookies=True, max_content_length=1024)
