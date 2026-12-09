@@ -5,6 +5,7 @@ from typing import Any
 
 from flask import g, jsonify, request
 from flask_jwt_extended import JWTManager
+from flask_limiter.errors import RateLimitExceeded
 from marshmallow.exceptions import ValidationError as MarshmallowValidationError
 from werkzeug.exceptions import HTTPException
 
@@ -13,6 +14,7 @@ from buska_core.exceptions import AppError, ValidationError
 logger = logging.getLogger(__name__)
 
 INTERNAL_ERROR_MESSAGE = "Erro interno do servidor"
+RATE_LIMITED_MESSAGE = "Muitas requisições. Tente novamente em instantes."
 
 PayloadHook = Callable[[dict[str, Any], Exception, int], dict[str, Any]]
 IsRevoked = Callable[[dict[str, Any], dict[str, Any]], bool]
@@ -41,6 +43,30 @@ def _error_payload(*, code: str, message: str, details: Any | None = None) -> di
     if details is not None:
         payload["error"]["details"] = details
     return payload
+
+
+def _rate_limited_payload(err: RateLimitExceeded, payload_hook: PayloadHook | None):
+    # Flask-Limiter adds Retry-After later, in after_request.
+    payload = _error_payload(
+        code="RATE_LIMITED", message=RATE_LIMITED_MESSAGE, details={"limit": err.description}
+    )
+    if payload_hook is not None:
+        payload = payload_hook(payload, err, 429)
+    return payload
+
+
+def register_api_error_handlers(api, *, payload_hook: PayloadHook | None = None) -> None:
+    """Register the 429 on a flask-restx `Api`: it answers HTTPExceptions raised in
+    Resources itself, so per-route limits never reach the app's handler.
+    """
+
+    @api.errorhandler(RateLimitExceeded)
+    def handle_rate_limited(err: RateLimitExceeded):
+        payload = _rate_limited_payload(err, payload_hook)
+        # restx sends err.data as the body when set and adds a top-level "message"
+        # to the returned dict; returning a copy keeps one shape.
+        err.data = payload  # type: ignore[attr-defined]
+        return dict(payload), 429
 
 
 def register_error_handlers(
@@ -133,6 +159,10 @@ def register_error_handlers(
             code="VALIDATION_ERROR", message="Erro de validação", details=details
         )
         return respond(payload, err, 400)
+
+    @app.errorhandler(RateLimitExceeded)
+    def handle_rate_limited(err: RateLimitExceeded):
+        return jsonify(_rate_limited_payload(err, payload_hook)), 429
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(err: HTTPException):

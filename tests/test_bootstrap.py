@@ -31,6 +31,19 @@ def test_configure_base_headers_only_by_default(settings):
     assert app.config["MAX_CONTENT_LENGTH"] == 16 * 1024 * 1024
     assert app.config["SQLALCHEMY_DATABASE_URI"] == settings.SQLALCHEMY_DATABASE_URI
     assert "JWT_TOKEN_LOCATION" not in app.config
+    assert app.config["RATELIMIT_DEFAULT"] == settings.RATELIMIT_DEFAULT
+    assert app.config["RATELIMIT_KEY_SECRET"] == settings.RATELIMIT_KEY_SECRET
+    assert app.config["RATELIMIT_HEADERS_ENABLED"] is True
+
+
+def test_redis_socket_timeouts_only_for_redis_storage(settings):
+    app = Flask(__name__)
+    configure_base(app, settings)
+    assert "RATELIMIT_STORAGE_OPTIONS" not in app.config  # memory:// by default
+
+    settings.RATELIMIT_STORAGE_URI = "redis://localhost:6379/0"
+    configure_base(app, settings)
+    assert app.config["RATELIMIT_STORAGE_OPTIONS"]["socket_timeout"] == 1
 
 
 def test_configure_base_cookie_mode(settings):

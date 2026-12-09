@@ -59,6 +59,24 @@ def configure_base(
     app.config["FRONTEND_URL"] = settings.FRONTEND_URL
     app.config["MAX_CONTENT_LENGTH"] = max_content_length
 
+    app.config["RATELIMIT_ENABLED"] = settings.RATELIMIT_ENABLED
+    app.config["RATELIMIT_STORAGE_URI"] = settings.RATELIMIT_STORAGE_URI
+    app.config["RATELIMIT_DEFAULT"] = settings.RATELIMIT_DEFAULT
+    app.config["RATELIMIT_AUTH"] = settings.RATELIMIT_AUTH
+    app.config["RATELIMIT_SENSITIVE"] = settings.RATELIMIT_SENSITIVE
+    app.config["RATELIMIT_REALTIME"] = settings.RATELIMIT_REALTIME
+    app.config["RATELIMIT_KEY_SECRET"] = settings.RATELIMIT_KEY_SECRET
+    app.config["RATELIMIT_HEADERS_ENABLED"] = True
+    # If Redis goes down, each worker counts in memory (logged) until it answers again.
+    app.config["RATELIMIT_IN_MEMORY_FALLBACK_ENABLED"] = True
+    app.config["RATELIMIT_SWALLOW_ERRORS"] = True
+    if "redis" in settings.RATELIMIT_STORAGE_URI.split("://", 1)[0]:
+        # redis-py kwargs: memcached/mongodb clients reject them.
+        app.config["RATELIMIT_STORAGE_OPTIONS"] = {
+            "socket_connect_timeout": 1,
+            "socket_timeout": 1,
+        }
+
 
 def init_cors(
     app: Flask,
