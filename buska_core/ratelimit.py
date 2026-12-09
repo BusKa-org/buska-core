@@ -18,7 +18,7 @@ import hmac
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from flask import current_app, request
+from flask import current_app, g, request
 from flask_jwt_extended import get_jwt, get_jwt_header, get_jwt_identity, verify_jwt_in_request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -52,8 +52,12 @@ def client_key(is_revoked: IsRevoked | None = None) -> str:
         # here it would add a DB query to every request.
         verify_jwt_in_request(optional=True, skip_revocation_check=True)
         identity = get_jwt_identity()
-        if identity and is_revoked is not None and is_revoked(get_jwt_header(), get_jwt()):
-            identity = None
+        if identity and is_revoked is not None:
+            # Flask-Limiter calls key_func once per limit: run the check once per request.
+            if "_client_key_revoked" not in g:
+                g._client_key_revoked = is_revoked(get_jwt_header(), get_jwt())
+            if g._client_key_revoked:
+                identity = None
     except Exception:
         # Expired or invalid token: the route answers 401 later; here count by IP.
         identity = None
@@ -116,7 +120,8 @@ class RateLimiter(Limiter):
     """Limiter keyed by `client_key`, with RATELIMIT_DEFAULT on every route.
 
     `is_revoked` (same signature as `register_jwt_handlers`'s) makes the default key
-    count revoked tokens by IP; see `client_key`.
+    count revoked tokens by IP; see `client_key`. Routes that pass their own
+    `key_func=client_key` don't get it: use `key_func=limiter._key_func` there.
 
     Skips everything when app.config["RATELIMIT_ENABLED"] is false, CORS
     preflights, and the `exempt_endpoints` (health probes). Override

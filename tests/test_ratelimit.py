@@ -227,6 +227,7 @@ def test_client_key_keys_revoked_token_by_ip(app, revoked):
         environ_base={"REMOTE_ADDR": "10.0.0.9"},
     ):
         key = client_key(is_revoked)
+        assert client_key(is_revoked) == key  # second limit, same request: no second check
     assert seen == ["user-1"]
     assert key == (f"ip:{hash_key_in(app, '10.0.0.9')}" if revoked else "user:user-1")
 

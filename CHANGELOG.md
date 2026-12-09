@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - `ratelimit.py`: a revoked token no longer has to drain its user's bucket. Pass
   `RateLimiter(is_revoked=...)` (or `client_key(is_revoked)`) and revoked tokens are
-  keyed by IP; costs that check on every request. Default behavior is unchanged.
+  keyed by IP; costs that check once per request. Opt-in: default behavior is unchanged.
 
 ## [0.4.0] - 2026-12-08
 
