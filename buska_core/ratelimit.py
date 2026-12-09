@@ -41,7 +41,9 @@ def ip_key() -> str:
 def client_key() -> str:
     """The JWT identity when there is a valid token, otherwise the IP."""
     try:
-        verify_jwt_in_request(optional=True)
+        # The signature is enough to pick a bucket; the route's @jwt_required still checks
+        # revocation. Checking it here too would add a DB query to every request.
+        verify_jwt_in_request(optional=True, skip_revocation_check=True)
         identity = get_jwt_identity()
     except Exception:
         # Expired or invalid token: the route answers 401 later; here count by IP.
