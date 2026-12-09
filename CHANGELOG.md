@@ -4,29 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Added
-- `invites.py`: invite token + PIN (hash-only, PIN as HMAC), PIN attempt counter, expiry,
-  `accept()` with an `on_accept` callback, and `send_pending()` outbox job with send retries;
-  `ConviteMixin` and status constants in `models.py`
-- `Settings`: `INVITE_TTL_DAYS`, `INVITE_PIN_MAX_ATTEMPTS`, `INVITE_SEND_MAX_ATTEMPTS`,
-  `INVITE_SEND_BATCH_SIZE`, `INVITE_LINK_PATH`, `INVITE_PIN_SECRET` (all with defaults;
-  the PIN secret falls back to `JWT_SECRET_KEY`)
+- `routing.py`: `OsrmClient` OSRM driving-route proxy (polyline, distance, duration;
+  `NoRoute`/`NoSegment` -> 404, other failures -> 502/503)
 - `notifications.py`: `NotificationService`, in-app notification CRUD on a
   `NotificacaoMixin` model with optional push
 - `push.py`: pluggable `PushSender`, `FcmPushSender` (notification and data-only),
-  and `push_after_commit()` so pushes go out only after the DB commit
-- `Settings.PUSH_DATA_TTL_SECONDS` (default 30)
-- `routing.py`: `OsrmClient` OSRM driving-route proxy (polyline, distance, duration; errors
-  mapped to 404/502/503); OSRM `NoRoute`/`NoSegment` answers map to 404
-- `Settings`: `OSRM_BASE_URL`, `OSRM_USER_AGENT`, `OSRM_TIMEOUT_SECONDS` (all with defaults)
-- `ratelimit.py`: `RateLimiter` (Flask-Limiter), HMAC'd key functions (`client_key`, `ip_key`,
-  `email_key`, `token_key`, `email_or_token_key`), `config_limit()`
+  `push_after_commit()` so pushes go out only after the DB commit
+- `invites.py`: invite token + PIN (stored only as hashes, PIN as HMAC), PIN attempt
+  counter, expiry, `accept(on_accept=)`, `send_pending()` outbox job with send retries;
+  `ConviteMixin` and invite status constants in `models.py`
+- `ratelimit.py`: `RateLimiter` (Flask-Limiter), HMAC'd key functions (`client_key`,
+  `ip_key`, `email_key`, `token_key`, `email_or_token_key`), `config_limit()`
 - `error_handlers.py`: 429 `RATE_LIMITED` handler in `register_error_handlers()`, and
   `register_api_error_handlers(api)` for flask-restx
-- `Settings`: `RATELIMIT_ENABLED`, `RATELIMIT_STORAGE_URI`, `RATELIMIT_DEFAULT`, `RATELIMIT_AUTH`,
-  `RATELIMIT_SENSITIVE`, `RATELIMIT_REALTIME`, `RATELIMIT_KEY_SECRET` (all with defaults; the key
-  secret falls back to `JWT_SECRET_KEY`), copied into `app.config` by `configure_base()`
+- `Settings` (all with defaults): `OSRM_BASE_URL`, `OSRM_USER_AGENT`,
+  `OSRM_TIMEOUT_SECONDS`; `PUSH_DATA_TTL_SECONDS`; `INVITE_TTL_DAYS`,
+  `INVITE_PIN_MAX_ATTEMPTS`, `INVITE_SEND_MAX_ATTEMPTS`, `INVITE_SEND_BATCH_SIZE`,
+  `INVITE_LINK_PATH`, `INVITE_PIN_SECRET`; `RATELIMIT_ENABLED`, `RATELIMIT_STORAGE_URI`,
+  `RATELIMIT_DEFAULT`, `RATELIMIT_AUTH`, `RATELIMIT_SENSITIVE`, `RATELIMIT_REALTIME`,
+  `RATELIMIT_KEY_SECRET` (the two secrets fall back to `JWT_SECRET_KEY`)
 - Dependency: `flask-limiter`
+
+### Changed
+- `configure_base()` copies the `RATELIMIT_*` settings into `app.config`
+- `Settings.load()` fails on an invalid `OSRM_BASE_URL` or `RATELIMIT_*` limit string
 
 ## [0.3.0] - 2026-12-05
 
