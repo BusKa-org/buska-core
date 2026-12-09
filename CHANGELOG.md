@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
 ### Fixed
 - `ratelimit.py`: a revoked token no longer has to drain its user's bucket. Pass
   `RateLimiter(is_revoked=...)` (or `client_key(is_revoked)`) and revoked tokens are
