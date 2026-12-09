@@ -154,8 +154,11 @@ class Settings:
         """Get a Flask-Limiter limit string such as "10 per minute"."""
         value = os.getenv(key, default)
         try:
-            parse_many(value)
+            # "0 per minute" parses but would answer 429 to every request.
+            valid = all(item.amount >= 1 for item in parse_many(value))
         except ValueError:
+            valid = False
+        if not valid:
             self._errors.append(f"{key} is not a valid rate limit, got '{value}'")
             return default
         return value

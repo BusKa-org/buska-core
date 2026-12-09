@@ -150,8 +150,9 @@ def test_rate_limit_defaults_and_env(monkeypatch):
     assert settings.RATELIMIT_KEY_SECRET == "rate-limit-secret"
 
 
-def test_invalid_rate_limit_raises_in_production(monkeypatch):
+@pytest.mark.parametrize("value", ["lots", "0 per minute"])
+def test_invalid_rate_limit_raises_in_production(monkeypatch, value):
     monkeypatch.setenv("FLASK_ENV", "production")
-    monkeypatch.setenv("RATELIMIT_AUTH", "lots")
+    monkeypatch.setenv("RATELIMIT_AUTH", value)
     with pytest.raises(ConfigurationError, match="RATELIMIT_AUTH"):
         Settings.load()
