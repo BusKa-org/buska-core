@@ -209,3 +209,37 @@ def test_hash_key_uses_own_secret_falling_back_to_jwt_secret(app):
     assert hash_key_in(app, "a@x.com") != with_jwt_secret
     del app.config["RATELIMIT_KEY_SECRET"]
     assert hash_key_in(app, "a@x.com") == with_jwt_secret
+
+
+@pytest.mark.parametrize("revoked", [True, False])
+def test_client_key_keys_revoked_token_by_ip(app, revoked):
+    with app.app_context():
+        token = create_access_token(identity="user-1")
+    seen = []
+
+    def is_revoked(header, payload):
+        seen.append(payload["sub"])
+        return revoked
+
+    with app.test_request_context(
+        "/plain",
+        headers={"Authorization": f"Bearer {token}"},
+        environ_base={"REMOTE_ADDR": "10.0.0.9"},
+    ):
+        key = client_key(is_revoked)
+        assert client_key(is_revoked) == key  # second limit, same request: no second check
+    assert seen == ["user-1"]
+    assert key == (f"ip:{hash_key_in(app, '10.0.0.9')}" if revoked else "user:user-1")
+
+
+def test_rate_limiter_passes_is_revoked_to_default_key(app):
+    with app.app_context():
+        token = create_access_token(identity="user-1")
+    limiter = RateLimiter(is_revoked=lambda h, p: True)
+    with app.test_request_context(
+        "/plain",
+        headers={"Authorization": f"Bearer {token}"},
+        environ_base={"REMOTE_ADDR": "10.0.0.9"},
+    ):
+        assert limiter._key_func() == f"ip:{hash_key_in(app, '10.0.0.9')}"
+    assert RateLimiter()._key_func is client_key
