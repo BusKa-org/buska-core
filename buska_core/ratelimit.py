@@ -16,12 +16,15 @@ Keys never hold a raw e-mail, token or IP (LGPD): only an HMAC of them.
 import hashlib
 import hmac
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from flask import current_app, request
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import get_jwt, get_jwt_header, get_jwt_identity, verify_jwt_in_request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+
+from buska_core.error_handlers import IsRevoked
 
 EMAIL_MAX_LENGTH = 254  # RFC 5321
 TOKEN_MAX_LENGTH = 512
@@ -38,13 +41,20 @@ def ip_key() -> str:
     return f"ip:{hash_key(get_remote_address())}"
 
 
-def client_key() -> str:
-    """The JWT identity when there is a valid token, otherwise the IP."""
+def client_key(is_revoked: IsRevoked | None = None) -> str:
+    """The JWT identity when there is a valid token, otherwise the IP.
+
+    Without `is_revoked`, a revoked but well-signed token still keys by its user, so
+    whoever holds a leaked token can drain that user's bucket. Pass `is_revoked` (see
+    `RateLimiter`) to key revoked tokens by IP instead, at the cost of that check per request.
+    """
     try:
-        # The signature is enough to pick a bucket; the route's @jwt_required still checks
-        # revocation. Checking it here too would add a DB query to every request.
+        # Revocation is skipped by default: the route's @jwt_required still checks it, and
+        # here it would add a DB query to every request.
         verify_jwt_in_request(optional=True, skip_revocation_check=True)
         identity = get_jwt_identity()
+        if identity and is_revoked is not None and is_revoked(get_jwt_header(), get_jwt()):
+            identity = None
     except Exception:
         # Expired or invalid token: the route answers 401 later; here count by IP.
         identity = None
@@ -106,6 +116,9 @@ def config_limit(name: str) -> Callable[[], str]:
 class RateLimiter(Limiter):
     """Limiter keyed by `client_key`, with RATELIMIT_DEFAULT on every route.
 
+    `is_revoked` (same signature as `register_jwt_handlers`'s) makes the default key
+    count revoked tokens by IP; see `client_key`.
+
     Skips everything when app.config["RATELIMIT_ENABLED"] is false, CORS
     preflights, and the `exempt_endpoints` (health probes). Override
     `is_exempt` for other rules.
@@ -113,8 +126,8 @@ class RateLimiter(Limiter):
 
     exempt_endpoints: frozenset[str] = frozenset({"health", "ready"})
 
-    def __init__(self, **kwargs: Any) -> None:
-        kwargs.setdefault("key_func", client_key)
+    def __init__(self, *, is_revoked: IsRevoked | None = None, **kwargs: Any) -> None:
+        kwargs.setdefault("key_func", partial(client_key, is_revoked) if is_revoked else client_key)
         kwargs.setdefault("default_limits", [config_limit("RATELIMIT_DEFAULT")])
         kwargs.setdefault("default_limits_per_method", True)
         super().__init__(**kwargs)
