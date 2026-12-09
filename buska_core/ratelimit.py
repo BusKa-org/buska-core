@@ -16,7 +16,6 @@ Keys never hold a raw e-mail, token or IP (LGPD): only an HMAC of them.
 import hashlib
 import hmac
 from collections.abc import Callable, Mapping
-from functools import partial
 from typing import Any
 
 from flask import current_app, request
@@ -127,7 +126,9 @@ class RateLimiter(Limiter):
     exempt_endpoints: frozenset[str] = frozenset({"health", "ready"})
 
     def __init__(self, *, is_revoked: IsRevoked | None = None, **kwargs: Any) -> None:
-        kwargs.setdefault("key_func", partial(client_key, is_revoked) if is_revoked else client_key)
+        kwargs.setdefault(
+            "key_func", (lambda: client_key(is_revoked)) if is_revoked else client_key
+        )
         kwargs.setdefault("default_limits", [config_limit("RATELIMIT_DEFAULT")])
         kwargs.setdefault("default_limits_per_method", True)
         super().__init__(**kwargs)
