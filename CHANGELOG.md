@@ -19,6 +19,14 @@ All notable changes to this project will be documented in this file.
 - `routing.py`: `OsrmClient` OSRM driving-route proxy (polyline, distance, duration; errors
   mapped to 404/502/503); OSRM `NoRoute`/`NoSegment` answers map to 404
 - `Settings`: `OSRM_BASE_URL`, `OSRM_USER_AGENT`, `OSRM_TIMEOUT_SECONDS` (all with defaults)
+- `ratelimit.py`: `RateLimiter` (Flask-Limiter), HMAC'd key functions (`client_key`, `ip_key`,
+  `email_key`, `token_key`, `email_or_token_key`), `config_limit()`
+- `error_handlers.py`: 429 `RATE_LIMITED` handler in `register_error_handlers()`, and
+  `register_api_error_handlers(api)` for flask-restx
+- `Settings`: `RATELIMIT_ENABLED`, `RATELIMIT_STORAGE_URI`, `RATELIMIT_DEFAULT`, `RATELIMIT_AUTH`,
+  `RATELIMIT_SENSITIVE`, `RATELIMIT_REALTIME`, `RATELIMIT_KEY_SECRET` (all with defaults; the key
+  secret falls back to `JWT_SECRET_KEY`), copied into `app.config` by `configure_base()`
+- Dependency: `flask-limiter`
 
 ## [0.3.0] - 2026-12-05
 
