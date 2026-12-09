@@ -1,8 +1,10 @@
 # Pre-commit hooks for code quality — mirrors municipal-backend / corporate-backend
-# Install: pre-commit install  (sets up both the pre-commit and commit-msg hooks)
-# Run manually: pre-commit run --all-files
+# Install: pre-commit install  (sets up the pre-commit, commit-msg and pre-push hooks;
+#   existing clones must re-run it to get the pre-push hook)
+# Fast checks run at commit; pytest runs once at push (and in CI), on the working tree.
+# Run manually: pre-commit run --all-files  (+ --hook-stage pre-push for pytest)
 
-default_install_hook_types: [pre-commit, commit-msg]
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
 repos:
   - repo: https://github.com/compilerla/conventional-pre-commit
@@ -55,4 +57,4 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
-        stages: [pre-commit]
+        stages: [pre-push]
