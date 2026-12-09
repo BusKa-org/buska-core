@@ -2,8 +2,8 @@
 
 Dropped the original SecurityConfig class (SESSION_COOKIE_*, JWT_*_EXPIRES_*,
 rate-limit strings, CORS_MAX_AGE) rather than moving it verbatim — most of
-it was dead (JWT expiry and CORS max-age are already set elsewhere; no
-rate limiter exists anywhere to configure). SESSION_COOKIE_* was the one
+it was dead (JWT expiry and CORS max-age are already set elsewhere; rate
+limits live in ratelimit.py). SESSION_COOKIE_* was the one
 real gap: declared but never applied, so setup_security_headers below
 applies it now instead of just carrying the constant forward.
 """
