@@ -15,6 +15,8 @@ import logging
 import os
 import re
 
+from limits import parse_many
+
 logger = logging.getLogger(__name__)
 
 
@@ -82,6 +84,18 @@ class Settings:
         # Own key so rotating the JWT secret doesn't break PINs already sent.
         self.INVITE_PIN_SECRET = os.getenv("INVITE_PIN_SECRET") or self.JWT_SECRET_KEY
 
+        self.RATELIMIT_ENABLED = os.getenv("RATELIMIT_ENABLED", "true").lower() == "true"
+        # shortcut: memory:// counts per gunicorn worker (N workers = up to Nx the limit),
+        # point it at a redis:// (install flask-limiter[redis]) to share one counter.
+        self.RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+        self.RATELIMIT_DEFAULT = self._get_rate_limit("RATELIMIT_DEFAULT", "2000 per hour")
+        self.RATELIMIT_AUTH = self._get_rate_limit("RATELIMIT_AUTH", "10 per minute")
+        self.RATELIMIT_SENSITIVE = self._get_rate_limit("RATELIMIT_SENSITIVE", "5 per minute")
+        # Live GPS sends many requests in a row from the same user.
+        self.RATELIMIT_REALTIME = self._get_rate_limit("RATELIMIT_REALTIME", "120 per minute")
+        # Rotating it only resets the counters, so falling back to the JWT secret is harmless.
+        self.RATELIMIT_KEY_SECRET = os.getenv("RATELIMIT_KEY_SECRET") or self.JWT_SECRET_KEY
+
         self.FIREBASE_CREDENTIALS_FILE = os.getenv(
             "FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json"
         )
@@ -134,6 +148,16 @@ class Settings:
             self._errors.append(f"{key} must be <= {max_val}, got {value}")
             return default
 
+        return value
+
+    def _get_rate_limit(self, key: str, default: str) -> str:
+        """Get a Flask-Limiter limit string such as "10 per minute"."""
+        value = os.getenv(key, default)
+        try:
+            parse_many(value)
+        except ValueError:
+            self._errors.append(f"{key} is not a valid rate limit, got '{value}'")
+            return default
         return value
 
     def _get_secret(self, key: str, default: str, min_length: int = 16) -> str:

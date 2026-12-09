@@ -127,3 +127,31 @@ def test_push_data_ttl_default_and_env(monkeypatch):
     assert Settings.load().PUSH_DATA_TTL_SECONDS == 30
     monkeypatch.setenv("PUSH_DATA_TTL_SECONDS", "120")
     assert Settings.load().PUSH_DATA_TTL_SECONDS == 120
+
+
+def test_rate_limit_defaults_and_env(monkeypatch):
+    for key in ("RATELIMIT_ENABLED", "RATELIMIT_AUTH", "RATELIMIT_KEY_SECRET"):
+        monkeypatch.delenv(key, raising=False)
+    settings = Settings.load()
+    assert settings.RATELIMIT_ENABLED is True
+    assert settings.RATELIMIT_STORAGE_URI == "memory://"
+    assert settings.RATELIMIT_DEFAULT == "2000 per hour"
+    assert settings.RATELIMIT_AUTH == "10 per minute"
+    assert settings.RATELIMIT_SENSITIVE == "5 per minute"
+    assert settings.RATELIMIT_REALTIME == "120 per minute"
+    assert settings.RATELIMIT_KEY_SECRET == settings.JWT_SECRET_KEY
+
+    monkeypatch.setenv("RATELIMIT_ENABLED", "false")
+    monkeypatch.setenv("RATELIMIT_AUTH", "3 per second")
+    monkeypatch.setenv("RATELIMIT_KEY_SECRET", "rate-limit-secret")
+    settings = Settings.load()
+    assert settings.RATELIMIT_ENABLED is False
+    assert settings.RATELIMIT_AUTH == "3 per second"
+    assert settings.RATELIMIT_KEY_SECRET == "rate-limit-secret"
+
+
+def test_invalid_rate_limit_raises_in_production(monkeypatch):
+    monkeypatch.setenv("FLASK_ENV", "production")
+    monkeypatch.setenv("RATELIMIT_AUTH", "lots")
+    with pytest.raises(ConfigurationError, match="RATELIMIT_AUTH"):
+        Settings.load()
