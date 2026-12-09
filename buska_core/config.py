@@ -84,7 +84,12 @@ class Settings:
         # Own key so rotating the JWT secret doesn't break PINs already sent.
         self.INVITE_PIN_SECRET = os.getenv("INVITE_PIN_SECRET") or self.JWT_SECRET_KEY
 
-        self.RATELIMIT_ENABLED = os.getenv("RATELIMIT_ENABLED", "true").lower() == "true"
+        self.RATELIMIT_ENABLED = os.getenv("RATELIMIT_ENABLED", "true").lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
         # shortcut: memory:// counts per gunicorn worker (N workers = up to Nx the limit),
         # point it at a redis:// (install flask-limiter[redis]) to share one counter.
         self.RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")

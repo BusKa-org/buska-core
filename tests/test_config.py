@@ -148,6 +148,8 @@ def test_rate_limit_defaults_and_env(monkeypatch):
     assert settings.RATELIMIT_ENABLED is False
     assert settings.RATELIMIT_AUTH == "3 per second"
     assert settings.RATELIMIT_KEY_SECRET == "rate-limit-secret"
+    monkeypatch.setenv("RATELIMIT_ENABLED", "1")
+    assert Settings.load().RATELIMIT_ENABLED is True
 
 
 @pytest.mark.parametrize("value", ["lots", "0 per minute"])
