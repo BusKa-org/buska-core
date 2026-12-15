@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
 ### Changed
 - `notifications.py`: `send_email()` sets explicit `Date` and `Message-ID` headers
   (Message-ID domain from `MAIL_USERNAME`) and a `From` display name from the new
