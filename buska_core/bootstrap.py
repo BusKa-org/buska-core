@@ -54,6 +54,7 @@ def configure_base(
     app.config["MAIL_SERVER"] = settings.MAIL_SERVER
     app.config["MAIL_PORT"] = settings.MAIL_PORT
     app.config["MAIL_USERNAME"] = settings.MAIL_USERNAME
+    app.config["MAIL_SENDER_NAME"] = settings.MAIL_SENDER_NAME
     app.config["MAIL_PASSWORD"] = settings.MAIL_PASSWORD
     app.config["MAIL_USE_TLS"] = settings.MAIL_USE_TLS
     app.config["FRONTEND_URL"] = settings.FRONTEND_URL
