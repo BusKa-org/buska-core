@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 from typing import Any
 
@@ -58,8 +59,11 @@ def send_email(
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"] = mail_username
+    msg["From"] = formataddr((config.get("MAIL_SENDER_NAME", ""), mail_username))
     msg["To"] = to
+    # Spam filters penalize messages missing Date/Message-ID.
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=mail_username.partition("@")[2] or None)
     msg.attach(MIMEText(body_plain, "plain", "utf-8"))
 
     if body_html and inline_images:

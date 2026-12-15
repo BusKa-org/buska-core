@@ -3,6 +3,8 @@ import smtplib
 import uuid
 from datetime import UTC, datetime, timedelta
 from email import message_from_string
+from email.header import decode_header, make_header
+from email.utils import parsedate_to_datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -65,6 +67,21 @@ def test_sends_via_smtp_with_tls_and_default_timeout(server):
     server.starttls.assert_called_once()
     server.login.assert_called_once_with("noreply@example.com", "super-secret")
     assert server.sendmail.call_args[0][1] == "user@example.com"
+
+
+def test_sets_from_date_and_message_id_headers(app, server):
+    app.config["MAIL_SENDER_NAME"] = "BusKá"
+    send_email("user@example.com", "Hi", "body")
+
+    msg = _sent_message(server)
+    assert str(make_header(decode_header(msg["From"]))) == "BusKá <noreply@example.com>"
+    assert parsedate_to_datetime(msg["Date"]).tzinfo is not None
+    assert msg["Message-ID"].endswith("@example.com>")
+
+
+def test_from_is_bare_address_without_sender_name(server):
+    send_email("user@example.com", "Hi", "body")
+    assert _sent_message(server)["From"] == "noreply@example.com"
 
 
 def test_timeout_comes_from_config(app, server):
