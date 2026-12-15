@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+### Added
+- `transaction.py`: `lock_rows(session, (pk_column, value), ...)`, `SELECT ... FOR NO KEY UPDATE`
+  per row in the order given (callers keep one global order to avoid deadlocks), held
+  until the transaction ends
+
 ## [0.4.2] - 2026-12-15
 
 ### Changed
