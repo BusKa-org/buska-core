@@ -79,6 +79,12 @@ def test_sets_from_date_and_message_id_headers(app, server):
     assert msg["Message-ID"].endswith("@example.com>")
 
 
+def test_message_id_domain_falls_back_to_mail_server(app, server):
+    app.config["MAIL_USERNAME"] = "apikey"
+    send_email("user@example.com", "Hi", "body")
+    assert _sent_message(server)["Message-ID"].endswith("@smtp.example.com>")
+
+
 def test_from_is_bare_address_without_sender_name(server):
     send_email("user@example.com", "Hi", "body")
     assert _sent_message(server)["From"] == "noreply@example.com"

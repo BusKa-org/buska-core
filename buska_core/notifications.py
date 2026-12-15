@@ -63,7 +63,8 @@ def send_email(
     msg["To"] = to
     # Spam filters penalize messages missing Date/Message-ID.
     msg["Date"] = formatdate(localtime=True)
-    msg["Message-ID"] = make_msgid(domain=mail_username.partition("@")[2] or None)
+    # Fallback avoids make_msgid's getfqdn() lookup, which also leaks the host name.
+    msg["Message-ID"] = make_msgid(domain=mail_username.partition("@")[2] or config["MAIL_SERVER"])
     msg.attach(MIMEText(body_plain, "plain", "utf-8"))
 
     if body_html and inline_images:
