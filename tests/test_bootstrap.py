@@ -34,6 +34,7 @@ def test_configure_base_headers_only_by_default(settings):
     assert app.config["RATELIMIT_DEFAULT"] == settings.RATELIMIT_DEFAULT
     assert app.config["RATELIMIT_KEY_SECRET"] == settings.RATELIMIT_KEY_SECRET
     assert app.config["RATELIMIT_HEADERS_ENABLED"] is True
+    assert app.config["MAIL_SENDER_NAME"] == settings.MAIL_SENDER_NAME
 
 
 def test_redis_socket_timeouts_only_for_redis_storage(settings):
